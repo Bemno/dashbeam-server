@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DashBeam</title>
+<style>
+:root {
+  --bg: #f4f5f7; --card: #fff; --text: #1c1f24; --muted: #6b7280; --line: #e3e6ea;
+  --accent: #0b7cd6; --accent-text: #fff; --ok: #1f9d55; --warn: #c27c0e; --bad: #c8372d;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111315; --card: #1c1f22; --text: #e6e8eb; --muted: #9aa1a9; --line: #2c3035;
+          --accent: #3d9bea; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+header h1 { font-size: 20px; margin: 0; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
+.dot.on { background: var(--ok); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+section { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+section h2 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+section h2 .grow { flex: 1; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.row .grow { flex: 1 1 180px; min-width: 0; }
+.row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button, select { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+  color: var(--text); padding: 7px 12px; cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.danger { color: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+.switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.pair { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; margin-top: 12px;
+  padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); }
+.pair svg { width: 180px; height: 180px; background: #fff; border-radius: 8px; padding: 6px; display: block; }
+.code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all;
+  background: var(--bg); padding: 8px; border-radius: 8px; user-select: all; }
+.drop { display: block; margin-top: 8px; border: 2px dashed var(--line); border-radius: var(--radius); padding: 22px; text-align: center; cursor: pointer; }
+.drop.over { border-color: var(--accent); }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.bar > div { height: 100%; background: var(--accent); width: 0; }
+.state { font-size: 13px; white-space: nowrap; }
+.state.ok { color: var(--ok); } .state.bad { color: var(--bad); } .state.busy { color: var(--warn); }
+.path { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all; }
+.log { max-height: 260px; overflow: auto; font-size: 13px; }
+.log div { padding: 3px 0; border-top: 1px solid var(--line); }
+.log time { color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; }
+dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text);
+  width: min(640px, 94vw); padding: 0; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.dlg-head, .dlg-foot { padding: 12px 16px; display: flex; gap: 8px; align-items: center; }
+.dlg-head { border-bottom: 1px solid var(--line); }
+.dlg-foot { border-top: 1px solid var(--line); justify-content: flex-end; flex-wrap: wrap; }
+.dlg-list { max-height: 55vh; overflow: auto; padding: 0 16px; }
+.entry { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.entry:first-child { border-top: 0; }
+.entry .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+  padding: 9px 14px; border-radius: 8px; font-size: 14px; display: none; max-width: 90vw; }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; justify-items: center; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span id="net" class="dot"></span>
+    <h1 id="title">DashBeam</h1>
+    <span id="netText" class="muted small"></span>
+  </header>
+
+  <section>
+    <h2><span class="grow">Enheter</span><button id="pairBtn" class="primary">Para ny enhet</button></h2>
+    <div id="pairBox"></div>
+    <div id="devices"></div>
+  </section>
+
+  <section>
+    <h2>Skicka</h2>
+    <div class="row" style="border:0;padding-top:0">
+      <span class="muted">Till</span>
+      <select id="sendTo" class="grow"></select>
+    </div>
+    <label class="drop" id="drop">
+      <input id="files" type="file" multiple hidden>
+      Släpp filer här eller <u>välj filer</u>
+    </label>
+    <div style="margin-top:10px"><button id="fromServer">Välj från servern…</button></div>
+    <div id="uploads"></div>
+    <div id="sends"></div>
+  </section>
+
+  <section>
+    <h2>Mottagning</h2>
+    <div class="muted small">Filer från betrodda enheter sparas automatiskt i en undermapp per enhet:</div>
+    <div class="row" style="border:0">
+      <span class="path grow" id="dlDir"></span>
+      <button id="showReceived">Visa</button>
+      <button id="changeDir">Byt mapp…</button>
+    </div>
+    <div id="receiving" class="state busy"></div>
+  </section>
+
+  <section>
+    <h2>Händelser</h2>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <div class="dlg-head"><button id="up">↑</button><span class="path grow" id="dlgPath"></span></div>
+  <div class="dlg-list" id="dlgList"></div>
+  <div class="dlg-foot" id="dlgFoot"></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const size = (b) => { const u = ["B", "kB", "MB", "GB", "TB"]; let i = 0; while (b >= 1000 && i < 4) { b /= 1000; i++; } return (i ? b.toFixed(1) : b) + " " + u[i]; };
+const clock = (ms) => new Date(ms).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+const stamp = (ms) => { const d = new Date(ms), t = new Date(); return d.toDateString() === t.toDateString() ? clock(ms) : d.toLocaleDateString("sv-SE") + " " + clock(ms); };
+
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.style.display = "block";
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => (t.style.display = "none"), 3500);
+}
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch("api/" + path, opt);
+  if (!r.ok) throw new Error(await r.text() || r.statusText);
+  return r.status === 204 ? null : r.json();
+}
+const run = (fn) => async (...a) => { try { await fn(...a); await refresh(); } catch (e) { toast(e.message); } };
+
+async function refresh() {
+  try { state = await api("status"); } catch (e) { $("netText").textContent = "Får ingen kontakt med tillägget"; return; }
+  render();
+}
+
+function render() {
+  const s = state;
+  $("title").textContent = "DashBeam · " + s.name;
+  $("net").classList.toggle("on", s.network_ready);
+  $("netText").textContent = s.network_ready ? "Ansluten" : "Startar nätverket…";
+  $("dlDir").textContent = s.download_dir;
+  $("receiving").textContent = s.receiving ? "Tar emot från " + s.receiving + "…" : "";
+
+  const p = s.pairing;
+  $("pairBtn").textContent = p ? "Stäng parning" : "Para ny enhet";
+  $("pairBox").innerHTML = p ? `
+    <div class="pair">
+      <div>${p.qr}</div>
+      <div>
+        <div style="font-weight:600">Parningskod</div>
+        <div class="muted small" style="margin:4px 0 8px">I DashBeam: Paired devices → Pair new device → Enter pairing code (eller skanna).
+          Öppen till ${clock(p.expires_at)}, en enhet per gång.</div>
+        <div class="code" id="code">${esc(p.code)}</div>
+        <button style="margin-top:8px" id="copyCode">Kopiera</button>
+      </div>
+    </div>` : "";
+  if (p) $("copyCode").onclick = () => copy(p.code);
+
+  const active = s.devices.filter((d) => d.pairing_status === "active");
+  $("devices").innerHTML = s.devices.length ? s.devices.map((d) => `
+    <div class="row">
+      <span class="dot ${d.online ? "on" : ""}" title="${d.online ? "Online" : "Offline"}"></span>
+      <div class="grow">
+        <div class="name">${esc(d.display_name)}</div>
+        <div class="muted small">${esc(d.device_type)} · ${esc(d.os)}${d.pairing_status !== "active" ? " · <b>" + esc(d.pairing_status) + "</b>" : ""}
+          · senast ${stamp(d.last_seen_at)}</div>
+      </div>
+      <label class="switch"><input type="checkbox" data-trust="${d.endpoint_id}" ${d.trusted ? "checked" : ""}> Ta emot automatiskt</label>
+      <button class="danger" data-forget="${d.endpoint_id}" data-name="${esc(d.display_name)}">Glöm</button>
+    </div>`).join("") : `<div class="muted">Inga parade enheter än. Tryck på "Para ny enhet".</div>`;
+  document.querySelectorAll("[data-trust]").forEach((el) => el.onchange = run(() => api("devices/trust", { id: el.dataset.trust, trusted: el.checked })));
+  document.querySelectorAll("[data-forget]").forEach((el) => el.onclick = run(async () => {
+    if (confirm(`Glömma ${el.dataset.name}? Den måste paras igen för att skicka hit.`)) await api("devices/forget", { id: el.dataset.forget });
+  }));
+
+  const sel = $("sendTo"), prev = sel.value;
+  sel.innerHTML = active.length ? active.map((d) => `<option value="${d.endpoint_id}">${esc(d.display_name)}${d.online ? "" : " (offline)"}</option>`).join("")
+    : `<option value="">Ingen parad enhet</option>`;
+  if (active.some((d) => d.endpoint_id === prev)) sel.value = prev;
+
+  $("sends").innerHTML = s.sends.map((x) => {
+    const cls = x.done ? (x.state === "Klar" ? "ok" : "bad") : "busy";
+    return `<div class="row"><div class="grow"><div class="name">${esc(x.name)}</div>
+      <div class="muted small">till ${esc(x.device)} · ${size(x.size)} · ${clock(x.at)}</div></div>
+      <span class="state ${cls}">${esc(x.state)}</span></div>`;
+  }).join("");
+
+  $("log").innerHTML = s.log.map((l) => `<div><time>${stamp(l.at)}</time>${esc(l.text)}</div>`).join("") || `<div class="muted">Inget än.</div>`;
+}
+
+function copy(text) {
+  const done = () => toast("Kopierat");
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  fallbackCopy(text, done);
+}
+function fallbackCopy(text, done) {
+  const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+  document.execCommand("copy"); t.remove(); done();
+}
+
+$("pairBtn").onclick = run(() => state?.pairing ? api("pair/close", {}) : api("pair/open", { minutes: 15 }));
+
+function upload(files) {
+  const device = $("sendTo").value;
+  if (!device) return toast("Para en enhet först");
+  if (!files.length) return;
+  const fd = new FormData();
+  let total = 0;
+  for (const f of files) { fd.append("file", f, f.name); total += f.size; }
+  const row = document.createElement("div");
+  row.className = "row";
+  row.innerHTML = `<div class="grow"><div class="name">Laddar upp ${files.length} fil(er), ${size(total)}</div><div class="bar"><div></div></div></div>`;
+  $("uploads").prepend(row);
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "api/send/upload?device=" + encodeURIComponent(device));
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) row.querySelector(".bar > div").style.width = (100 * e.loaded / e.total) + "%"; };
+  xhr.onload = () => { row.remove(); if (xhr.status >= 300) toast(xhr.responseText || "Uppladdningen misslyckades"); refresh(); };
+  xhr.onerror = () => { row.remove(); toast("Uppladdningen avbröts"); };
+  xhr.send(fd);
+}
+$("files").onchange = (e) => { upload([...e.target.files]); e.target.value = ""; };
+const drop = $("drop");
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); upload([...e.dataTransfer.files]); };
+
+// Server browser: mode "dir" picks the receive folder, "send" picks files/folders to send, "view" just browses.
+let browser = { mode: "view", path: null, picked: new Set() };
+
+async function openBrowser(mode, path) {
+  browser = { mode, path: null, picked: new Set() };
+  await browse(path ?? null);
+  $("dlg").showModal();
+}
+
+async function browse(path) {
+  let data;
+  try { data = await api("browse" + (path ? "?path=" + encodeURIComponent(path) : "")); } catch (e) { return toast(e.message); }
+  browser.path = data.path;
+  $("dlgPath").textContent = data.path ?? "Tillgängliga platser";
+  $("up").disabled = data.path === null;
+  $("up").onclick = () => browse(data.parent);
+  const list = $("dlgList");
+  list.innerHTML = data.entries.map((e, i) => `
+    <div class="entry" data-i="${i}">
+      ${browser.mode === "send" && data.path ? `<input type="checkbox" data-pick="${i}" ${browser.picked.has(e.path) ? "checked" : ""}>` : ""}
+      <span>${e.dir ? "📁" : "📄"}</span>
+      <span class="grow">${esc(e.name)}</span>
+      <span class="muted small">${e.dir ? "" : size(e.size)}</span>
+    </div>`).join("") || `<div class="muted" style="padding:12px 0">Tom mapp</div>`;
+  list.querySelectorAll(".entry").forEach((el) => {
+    const e = data.entries[el.dataset.i];
+    el.onclick = (ev) => {
+      if (ev.target.matches("input")) return;
+      if (e.dir) browse(e.path);
+      else if (browser.mode === "send") { const c = el.querySelector("input"); c.checked = !c.checked; c.onchange(); }
+    };
+  });
+  list.querySelectorAll("[data-pick]").forEach((c) => c.onchange = () => {
+    const p = data.entries[c.dataset.pick].path;
+    c.checked ? browser.picked.add(p) : browser.picked.delete(p);
+    renderFoot();
+  });
+  renderFoot();
+}
+
+function renderFoot() {
+  const foot = $("dlgFoot"), inFolder = browser.path !== null;
+  let html = "";
+  if (browser.mode === "dir") html += `<button id="mk" ${inFolder ? "" : "disabled"}>Ny mapp…</button><button class="primary" id="use" ${inFolder ? "" : "disabled"}>Spara här</button>`;
+  if (browser.mode === "send") html += `<span class="muted small">${browser.picked.size} valda</span><button class="primary" id="sendPicked" ${browser.picked.size ? "" : "disabled"}>Skicka</button>`;
+  html += `<button id="close">Stäng</button>`;
+  foot.innerHTML = html;
+  $("close").onclick = () => $("dlg").close();
+  if ($("mk")) $("mk").onclick = async () => {
+    const name = prompt("Namn på ny mapp:");
+    if (!name) return;
+    try { const r = await api("mkdir", { path: browser.path, name }); browse(r.path); } catch (e) { toast(e.message); }
+  };
+  if ($("use")) $("use").onclick = run(async () => { await api("download-dir", { path: browser.path }); $("dlg").close(); toast("Mottagarmappen ändrad"); });
+  if ($("sendPicked")) $("sendPicked").onclick = run(async () => {
+    const device = $("sendTo").value;
+    if (!device) throw new Error("Para en enhet först");
+    await api("send/path", { device, paths: [...browser.picked] });
+    $("dlg").close();
+  });
+}
+
+$("changeDir").onclick = () => openBrowser("dir", state?.download_dir);
+$("showReceived").onclick = () => openBrowser("view", state?.download_dir);
+$("fromServer").onclick = () => openBrowser("send", state?.download_dir);
+
+refresh();
+setInterval(() => { if (!$("dlg").open) refresh(); }, 2000);
+</script>
+</body>
+</html>

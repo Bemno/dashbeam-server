@@ -1,0 +1,35 @@
+name: DashBeam
+version: "0.2.0"
+slug: dashbeam
+description: Headless DashBeam device - auto-receive files from paired devices, send from the sidebar panel
+url: https://github.com/Bemno/dashbeam-server
+image: ghcr.io/bemno/{arch}-addon-dashbeam
+arch:
+  - amd64
+startup: application
+boot: auto
+init: false
+ingress: true
+ingress_port: 8765
+panel_icon: mdi:share-variant
+panel_title: DashBeam
+# mDNS and direct LAN paths need the host network; iroh needs no open ports.
+host_network: true
+map:
+  - type: share
+    read_only: false
+  # Lets download_dir point at an external disk mounted under /media.
+  - type: media
+    read_only: false
+options:
+  device_name: Home Assistant
+  download_dir: /share/dashbeam
+  pair: false
+  pair_minutes: 15
+  log_level: info
+schema:
+  device_name: str
+  download_dir: str
+  pair: bool
+  pair_minutes: int(1,1440)
+  log_level: list(error|warn|info|debug)

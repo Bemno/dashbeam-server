@@ -1,0 +1,33 @@
+[package]
+name = "dashbeam-server"
+version = "0.2.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+rust-version = "1.91"
+
+# Own workspace root, so cargo does not try to adopt the upstream engine workspace.
+[workspace]
+exclude = ["upstream"]
+
+[dependencies]
+engine = { git = "https://github.com/tonyantony300/dashbeam", rev = "5f1b994f7869d0708e87d0e96c7fce07e896bf41", default-features = false }
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+iroh = { version = "1.5.0", features = ["platform-verifier"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+axum = { version = "0.8", features = ["multipart"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# [patch] only applies from the root workspace, so engine's own patch must be repeated here.
+[patch.crates-io]
+swarm-discovery = { git = "https://github.com/tonyantony300/dashbeam", rev = "5f1b994f7869d0708e87d0e96c7fce07e896bf41" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

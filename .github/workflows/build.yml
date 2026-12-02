@@ -1,0 +1,40 @@
+name: Build add-on image
+
+on:
+  push:
+    branches: [main]
+    paths: ["dashbeam/config.yaml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: echo "version=$(sed -nE 's/^version: *"?([^"]+)"?/\1/p' dashbeam/config.yaml)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: dashbeam/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/bemno/amd64-addon-dashbeam:${{ steps.version.outputs.version }}
+            ghcr.io/bemno/amd64-addon-dashbeam:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
