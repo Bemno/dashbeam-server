@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -105,7 +105,7 @@ select { width: 100%; height: 40px; border-radius: var(--radius); border: 1px so
 .status-line { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 500; }
 
 .pathbox { display: flex; align-items: center; gap: 8px; border: 1px solid var(--input); border-radius: var(--radius); padding: 6px 6px 6px 12px; }
-.pathbox .path { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.pathbox .path { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: start; unicode-bidi: plaintext; }
 .codebox { display: flex; align-items: center; gap: 8px; border: 1px solid var(--input); border-radius: var(--radius); padding: 6px 6px 6px 12px; }
 .codebox code { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qr { display: flex; justify-content: center; margin: 6px 0 14px; }
@@ -167,26 +167,26 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
   <div class="frame">
     <div class="tabs-wrap">
       <div class="tabs">
-        <button class="tab on" data-tab="send">Skicka</button>
-        <button class="tab" data-tab="receive">Ta emot</button>
-        <button class="tab" data-tab="devices">Enheter</button>
+        <button class="tab on" data-tab="send" data-i18n="tab.send"></button>
+        <button class="tab" data-tab="receive" data-i18n="tab.receive"></button>
+        <button class="tab" data-tab="devices" data-i18n="tab.devices"></button>
       </div>
     </div>
 
     <div class="panel" id="tab-send">
-      <h2>Skicka</h2>
-      <p class="lead">Dela filer eller mappar med en parad enhet via krypterade peer-to-peer-anslutningar.</p>
-      <div class="label">Till</div>
+      <h2 data-i18n="tab.send"></h2>
+      <p class="lead" data-i18n="send.lead"></p>
+      <div class="label" data-i18n="send.to"></div>
       <select id="sendTo"></select>
       <label class="drop" id="drop">
         <input id="files" type="file" multiple hidden>
         <svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
-        <span>Släpp filer här<br>eller välj filer att skicka</span>
+        <span><span data-i18n="send.drop"></span><br><span data-i18n="send.dropOr"></span></span>
       </label>
       <div class="stack">
-        <button class="btn primary xl" id="pickFiles">Välj filer
+        <button class="btn primary xl" id="pickFiles"><span data-i18n="send.pickFiles"></span>
           <svg class="i" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></button>
-        <button class="btn primary xl" id="fromServer">Välj från servern
+        <button class="btn primary xl" id="fromServer"><span data-i18n="send.fromServer"></span>
           <svg class="i" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.68.9H18a2 2 0 0 1 2 2v2"/></svg></button>
       </div>
       <div id="uploads" style="margin-top:14px"></div>
@@ -194,23 +194,23 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
     </div>
 
     <div class="panel" id="tab-receive" hidden>
-      <h2>Ta emot</h2>
-      <p class="lead">Filer från betrodda enheter tas emot automatiskt, i en mapp per enhet.</p>
+      <h2 data-i18n="tab.receive"></h2>
+      <p class="lead" data-i18n="recv.lead"></p>
       <div class="status-line"><span class="dot" id="recvDot"></span><span id="recvText"></span></div>
       <div class="rings" id="rings"><div class="r1"></div><div class="r2"></div><div class="r3"></div></div>
-      <div class="label">Sparas i</div>
+      <div class="label" data-i18n="recv.savedIn"></div>
       <div class="pathbox">
         <span class="path" id="dlDir"></span>
-        <button class="btn" id="showReceived">Visa</button>
-        <button class="btn" id="changeDir">Byt</button>
+        <button class="btn" id="showReceived" data-i18n="common.show"></button>
+        <button class="btn" id="changeDir" data-i18n="common.change"></button>
       </div>
     </div>
 
     <div class="panel" id="tab-devices" hidden>
       <div class="item" style="padding-top:0">
         <div class="avatar"><svg class="i" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/></svg></div>
-        <div class="grow"><div class="title" id="myName"></div><div class="muted small">Den här enheten</div></div>
-        <button class="btn primary" id="pairBtn">Para ny enhet</button>
+        <div class="grow"><div class="title" id="myName"></div><div class="muted small" data-i18n="dev.thisDevice"></div></div>
+        <button class="btn primary" id="pairBtn"></button>
       </div>
       <div id="pairBox"></div>
     </div>
@@ -218,16 +218,16 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 
   <div class="frame" id="devicesFrame" hidden>
     <div class="frame-head">
-      <div class="frame-title">Parade enheter</div>
-      <div class="frame-desc">Para dina enheter en gång och skicka sedan filer utan att kopiera tickets.</div>
+      <div class="frame-title" data-i18n="dev.title"></div>
+      <div class="frame-desc" data-i18n="dev.desc"></div>
     </div>
     <div class="panel"><div id="devices"></div></div>
   </div>
 
   <div class="frame">
     <div class="frame-head">
-      <div class="frame-title">Historik</div>
-      <div class="frame-desc">Parningar, mottagna och skickade filer.</div>
+      <div class="frame-title" data-i18n="hist.title"></div>
+      <div class="frame-desc" data-i18n="hist.desc"></div>
     </div>
     <div class="panel log" id="log"></div>
   </div>
@@ -235,100 +235,105 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 
 <div class="page" id="settingsView" hidden>
   <div class="back">
-    <button class="btn icon" id="closeSettings" title="Tillbaka"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-    <h1>Inställningar</h1>
+    <button class="btn icon" id="closeSettings" data-i18n-title="common.back"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+    <h1 data-i18n="set.title"></h1>
   </div>
 
   <div class="frame">
-    <div class="frame-head"><div class="frame-title">Allmänt</div><div class="frame-desc">Namn, mottagning och parning.</div></div>
+    <div class="frame-head"><div class="frame-title" data-i18n="set.general"></div><div class="frame-desc" data-i18n="set.generalDesc"></div></div>
     <div class="panel">
       <div class="set col">
-        <div><div class="t">Enhetsnamn</div><div class="d">Det namn dina parade enheter ser.</div></div>
-        <div class="inline"><input type="text" id="sName" maxlength="64"><button class="btn primary" id="sNameSave">Spara</button></div>
+        <div><div class="t" data-i18n="set.name"></div><div class="d" data-i18n="set.nameDesc"></div></div>
+        <div class="inline"><input type="text" id="sName" maxlength="64"><button class="btn primary" id="sNameSave" data-i18n="common.save"></button></div>
       </div>
       <div class="set col">
-        <div><div class="t">Mottagarmapp</div><div class="d">Filer sparas i en undermapp per enhet.</div></div>
-        <div class="pathbox"><span class="path" id="sDir"></span><button class="btn" id="sDirChange">Byt</button><button class="btn" id="sDirReset">Återställ</button></div>
+        <div><div class="t" data-i18n="set.dir"></div><div class="d" data-i18n="set.dirDesc"></div></div>
+        <div class="pathbox"><span class="path" id="sDir"></span><button class="btn" id="sDirChange" data-i18n="common.change"></button><button class="btn" id="sDirReset" data-i18n="common.reset"></button></div>
       </div>
       <div class="set">
-        <div class="grow"><div class="t">Ta emot automatiskt från nya enheter</div><div class="d">En nyparad enhet får skicka hit direkt utan att du godkänner. Kan ändras per enhet under Enheter.</div></div>
+        <div class="grow"><div class="t" data-i18n="set.trust"></div><div class="d" data-i18n="set.trustDesc"></div></div>
         <label class="switch"><input type="checkbox" id="sTrust" data-general><span></span></label>
       </div>
       <div class="set">
-        <div class="grow"><div class="t">Parningsfönster</div><div class="d">Hur länge parningskoden gäller, i minuter.</div></div>
+        <div class="grow"><div class="t" data-i18n="set.pairWindow"></div><div class="d" data-i18n="set.pairWindowDesc"></div></div>
         <input type="number" id="sPairMin" min="1" max="1440" data-general>
       </div>
     </div>
   </div>
 
   <div class="frame">
-    <div class="frame-head"><div class="frame-title">Utseende</div><div class="frame-desc">Tema för den här sidan.</div></div>
+    <div class="frame-head"><div class="frame-title" data-i18n="lang.title"></div><div class="frame-desc" data-i18n="lang.desc"></div></div>
+    <div class="panel"><select id="sLang"></select></div>
+  </div>
+
+  <div class="frame">
+    <div class="frame-head"><div class="frame-title" data-i18n="theme.title"></div><div class="frame-desc" data-i18n="theme.desc"></div></div>
     <div class="panel" id="sTheme"></div>
   </div>
 
   <div class="frame">
-    <div class="frame-head"><div class="frame-title">Din synlighet</div><div class="frame-desc">Hur andra enheter på det lokala nätverket kan hitta den här enheten.</div></div>
+    <div class="frame-head"><div class="frame-title" data-i18n="disc.title"></div><div class="frame-desc" data-i18n="disc.desc"></div></div>
     <div class="panel" id="sDisc"></div>
   </div>
 
   <div class="frame" id="sNotifyFrame">
-    <div class="frame-head"><div class="frame-title">Aviseringar</div><div class="frame-desc">Meddelanden när en enhet paras eller en fil tas emot.</div></div>
+    <div class="frame-head"><div class="frame-title" data-i18n="notif.title"></div><div class="frame-desc" data-i18n="notif.desc"></div></div>
     <div class="panel">
       <div class="set">
-        <div class="grow"><div class="t">Visa i Home Assistant</div><div class="d">Avisering under klockan i HA:s sidomeny.</div></div>
+        <div class="grow"><div class="t" data-i18n="notif.ha"></div><div class="d" data-i18n="notif.haDesc"></div></div>
         <label class="switch"><input type="checkbox" id="sPersist" data-notify><span></span></label>
       </div>
       <div class="set col">
-        <div><div class="t">Skicka till mobilen</div><div class="d">En notify-tjänst, t.ex. Home Assistant-appen i telefonen.</div></div>
-        <div class="inline"><select id="sNotifySvc" data-notify></select><button class="btn" id="sNotifyTest">Testa</button></div>
+        <div><div class="t" data-i18n="notif.phone"></div><div class="d" data-i18n="notif.phoneDesc"></div></div>
+        <div class="inline"><select id="sNotifySvc" data-notify></select><button class="btn" id="sNotifyTest" data-i18n="common.test"></button></div>
       </div>
     </div>
   </div>
 
   <div class="frame">
-    <div class="frame-head"><div class="frame-title">Relay-servrar</div><div class="frame-desc">Vilka iroh-relayer som används för NAT-genomträngning och krypterad reservanslutning.</div></div>
+    <div class="frame-head"><div class="frame-title" data-i18n="relay.title"></div><div class="frame-desc" data-i18n="relay.desc"></div></div>
     <div class="panel">
       <div id="sRelayMode"></div>
       <div class="sub" id="sRelayCustom">
-        <div><div class="label">Relay-adresser</div><textarea id="sRelayUrls" placeholder="https://relay.example.com"></textarea><div class="muted small">En HTTPS-adress per rad.</div></div>
-        <div><div class="label">Åtkomsttoken (valfri)</div><input type="password" id="sRelayToken" autocomplete="off"></div>
-        <div><div class="label">Om egna relayer inte svarar</div><div id="sRelayFallback"></div></div>
-        <div class="inline"><button class="btn" id="sRelayVerify">Testa anslutning</button><span class="pill" id="sRelayVerifyRes"></span></div>
+        <div><div class="label" data-i18n="relay.urls"></div><textarea id="sRelayUrls" placeholder="https://relay.example.com"></textarea><div class="muted small"><span data-i18n="relay.urlsDesc"></span> <span data-i18n="relay.perLine"></span></div></div>
+        <div><div class="label" data-i18n="relay.token"></div><input type="password" id="sRelayToken" autocomplete="off"></div>
+        <div><div class="label" data-i18n="relay.fallback"></div><div id="sRelayFallback"></div></div>
+        <div class="inline"><button class="btn" id="sRelayVerify" data-i18n="common.testConnection"></button><span class="pill" id="sRelayVerifyRes"></span></div>
       </div>
       <div class="pill" style="margin-top:12px" id="sRelayStatus"></div>
     </div>
   </div>
 
   <div class="frame">
-    <div class="frame-head"><div class="frame-title">Discovery-server</div><div class="frame-desc">Hur enheter hittar varandra via publik nyckel (pkarr). Skilt från relayerna.</div></div>
+    <div class="frame-head"><div class="frame-title" data-i18n="disco.title"></div><div class="frame-desc" data-i18n="disco.desc"></div></div>
     <div class="panel">
       <div id="sDiscoMode"></div>
       <div class="sub" id="sDiscoCustom">
-        <div><div class="label">pkarr-adress</div><input type="url" id="sPkarr" placeholder="https://dns.example.com/pkarr"></div>
-        <div><div class="label">DNS-ursprung (valfritt)</div><input type="text" id="sDnsOrigin" placeholder="example.com"></div>
-        <div class="inline"><button class="btn" id="sDiscoVerify">Testa anslutning</button><span class="pill" id="sDiscoVerifyRes"></span></div>
+        <div><div class="label" data-i18n="disco.url"></div><input type="url" id="sPkarr" placeholder="https://dns.example.com/pkarr"></div>
+        <div><div class="label" data-i18n="disco.dns"></div><input type="text" id="sDnsOrigin" placeholder="example.com"></div>
+        <div class="inline"><button class="btn" id="sDiscoVerify" data-i18n="common.testConnection"></button><span class="pill" id="sDiscoVerifyRes"></span></div>
       </div>
     </div>
   </div>
-  <div style="display:flex;justify-content:flex-end;margin:12px 4px 0"><button class="btn primary" id="sNetSave">Spara nätverk</button></div>
+  <div style="display:flex;justify-content:flex-end;margin:12px 4px 0"><button class="btn primary" id="sNetSave" data-i18n="net.save"></button></div>
 
   <div class="frame" style="margin-top:16px">
-    <div class="frame-head"><div class="frame-title">Historik och felsökning</div></div>
+    <div class="frame-head"><div class="frame-title" data-i18n="set.historyTitle"></div></div>
     <div class="panel">
       <div class="set">
-        <div class="grow"><div class="t">Spara historik</div><div class="d">Behåll händelselistan när tillägget startas om.</div></div>
+        <div class="grow"><div class="t" data-i18n="set.keepHistory"></div><div class="d" data-i18n="set.keepHistoryDesc"></div></div>
         <label class="switch"><input type="checkbox" id="sHistory" data-general><span></span></label>
       </div>
       <div class="set">
-        <div class="grow"><div class="t">Rensa historik</div><div class="d">Tömmer listan med parningar och överföringar.</div></div>
-        <button class="btn danger" id="sClearLog">Rensa</button>
+        <div class="grow"><div class="t" data-i18n="set.clearHistory"></div><div class="d" data-i18n="set.clearHistoryDesc"></div></div>
+        <button class="btn danger" id="sClearLog" data-i18n="common.clear"></button>
       </div>
       <div class="set">
-        <div class="grow"><div class="t">Debugloggning</div><div class="d">Utförlig logg i tilläggets logg i Home Assistant. Gäller direkt.</div></div>
+        <div class="grow"><div class="t" data-i18n="set.debug"></div><div class="d" data-i18n="set.debugDesc"></div></div>
         <label class="switch"><input type="checkbox" id="sDebug" data-general><span></span></label>
       </div>
       <div class="set">
-        <div class="grow"><div class="t">Enhets-id</div><div class="d" id="sId" style="word-break:break-all"></div></div>
+        <div class="grow"><div class="t" data-i18n="set.id"></div><div class="d" id="sId" style="word-break:break-all"></div></div>
       </div>
     </div>
   </div>
@@ -338,12 +343,12 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
   <span class="ver" id="ver"></span>
   <span class="dot" id="net"></span><span id="netText" class="muted"></span>
   <span class="spacer"></span>
-  <button class="btn icon" id="openSettings" title="Inställningar"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button class="btn icon" id="openSettings" data-i18n-title="set.title"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </footer>
 
 <dialog id="dlg">
   <div class="dlg-head">
-    <button class="btn icon" id="up" title="Upp"><svg class="i" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></button>
+    <button class="btn icon" id="up" data-i18n-title="common.up"><svg class="i" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></button>
     <span class="path" id="dlgPath"></span>
   </div>
   <div class="dlg-list" id="dlgList"></div>
@@ -365,8 +370,43 @@ const ICON = {
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const size = (b) => { const u = ["B", "kB", "MB", "GB", "TB"]; let i = 0; while (b >= 1000 && i < 4) { b /= 1000; i++; } return (i ? b.toFixed(1) : b) + " " + u[i]; };
-const clock = (ms) => new Date(ms).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
-const stamp = (ms) => { const d = new Date(ms), t = new Date(); return d.toDateString() === t.toDateString() ? clock(ms) : d.toLocaleDateString("sv-SE") + " " + clock(ms); };
+let lang = "en", dict = {};
+const t = (key, args = {}) => (dict[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, k) => args[k] ?? "");
+// Log args: sizes come as bytes, everything else is shown as text.
+const tLog = (key, args) => {
+  const a = { ...(args || {}) };
+  if (typeof a.size === "number") a.size = size(a.size);
+  if (a.error) a.error = tErr(a.error);
+  return t(key, a);
+};
+// Server errors start with an `err.` key; anything after ": " is detail from the system.
+const tErr = (msg) => {
+  const m = String(msg).match(/^(err\.\w+)(?::\s*(.*))?$/s);
+  return m ? t(m[1]) + (m[2] ? ": " + m[2] : "") : String(msg);
+};
+const clock = (ms) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+const stamp = (ms) => { const d = new Date(ms), n = new Date(); return d.toDateString() === n.toDateString() ? clock(ms) : d.toLocaleDateString(lang) + " " + clock(ms); };
+
+function applyI18n() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = ["ar", "fa"].includes(lang) ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i18n]").forEach((el) => el.textContent = t(el.dataset.i18n));
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => el.title = t(el.dataset.i18nTitle));
+}
+
+// The language Home Assistant shows this user, when the panel runs inside it.
+function haLanguage() {
+  try { return parent.document.querySelector("home-assistant")?.hass?.language; } catch { return undefined; }
+}
+
+async function loadLanguage(choice) {
+  const tag = choice && choice !== "auto" ? choice : (haLanguage() || navigator.language || "en");
+  const r = await fetch("locales/" + encodeURIComponent(tag));
+  dict = await r.json();
+  lang = dict["_lang"] || tag;
+  applyI18n();
+  if (state) render();
+}
 
 function toast(text) {
   const t = $("toast"); t.textContent = text; t.style.display = "block";
@@ -376,7 +416,7 @@ function toast(text) {
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
   const r = await fetch("api/" + path, opt);
-  if (!r.ok) throw new Error(await r.text() || r.statusText);
+  if (!r.ok) throw new Error(tErr(await r.text() || r.statusText));
   return r.status === 204 ? null : r.json();
 }
 const run = (fn) => async (...a) => { try { await fn(...a); await refresh(); } catch (e) { toast(e.message); } };
@@ -392,7 +432,7 @@ document.querySelectorAll(".tab").forEach((b) => b.onclick = () => showTab(b.dat
 showTab(tab);
 
 async function refresh() {
-  try { state = await api("status"); } catch (e) { $("netText").textContent = "Får ingen kontakt med tillägget"; $("net").classList.remove("on"); return; }
+  try { state = await api("status"); } catch (e) { $("netText").textContent = t("net.noContact"); $("net").classList.remove("on"); return; }
   render();
 }
 
@@ -400,24 +440,23 @@ function render() {
   const s = state;
   $("ver").textContent = "v" + s.version;
   $("net").classList.toggle("on", s.network_ready);
-  $("netText").textContent = (s.network_ready ? "Ansluten" : "Startar nätverket…") + " · " + s.name;
+  $("netText").textContent = (s.network_ready ? t("net.connected") : t("net.starting")) + " · " + s.name;
   $("myName").textContent = s.name;
   $("dlDir").textContent = s.download_dir;
 
   $("recvDot").classList.toggle("on", !!s.receiving);
-  $("recvText").textContent = s.receiving ? "Tar emot från " + s.receiving : "Väntar på filer";
+  $("recvText").textContent = s.receiving ? t("recv.from", { name: s.receiving }) : t("recv.waiting");
   $("rings").classList.toggle("busy", !!s.receiving);
 
   const p = s.pairing;
-  $("pairBtn").textContent = p ? "Stäng parning" : "Para ny enhet";
+  $("pairBtn").textContent = p ? t("dev.closePairing") : t("dev.pairNew");
   $("pairBtn").classList.toggle("primary", !p);
   $("pairBox").innerHTML = p ? `
     <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:4px">
       <div class="qr">${p.qr}</div>
-      <div class="label">Parningskod</div>
-      <div class="codebox"><code>${esc(p.code)}</code><button class="btn primary icon" id="copyCode" title="Kopiera">${ICON.copy}</button></div>
-      <p class="muted small" style="margin:10px 0 0">Skanna eller kopiera koden på enheten du vill para: Paired devices → Pair new device.
-        Öppen till ${clock(p.expires_at)}, en enhet per gång.</p>
+      <div class="label">${t("dev.code")}</div>
+      <div class="codebox"><code>${esc(p.code)}</code><button class="btn primary icon" id="copyCode" title="${t("common.copy")}">${ICON.copy}</button></div>
+      <p class="muted small" style="margin:10px 0 0">${esc(t("dev.pairHelp", { time: clock(p.expires_at), path: t("dev.title") + " → " + t("dev.pairNew") }))}</p>
     </div>` : "";
   if (p) $("copyCode").onclick = () => copy(p.code);
 
@@ -427,35 +466,36 @@ function render() {
       <div class="avatar">${d.device_type === "phone" ? ICON.phone : ICON.desktop}<span class="dot ${d.online ? "on" : ""}"></span></div>
       <div class="grow">
         <div class="title">${esc(d.display_name)}</div>
-        <div class="muted small">${d.online ? "Online" : "Senast " + stamp(d.last_seen_at)}${d.pairing_status !== "active" ? " · " + esc(d.pairing_status) : ""}</div>
+        <div class="muted small">${d.online ? t("dev.online") : t("dev.lastSeen", { time: stamp(d.last_seen_at) })}${d.pairing_status !== "active" ? " · " + esc(d.pairing_status) : ""}</div>
       </div>
-      <span class="muted small">Auto</span>
-      <label class="switch" title="Ta emot automatiskt"><input type="checkbox" data-trust="${d.endpoint_id}" ${d.trusted ? "checked" : ""}><span></span></label>
-      <button class="btn icon danger" title="Glöm" data-forget="${d.endpoint_id}" data-name="${esc(d.display_name)}">${ICON.trash}</button>
-    </div>`).join("") : `<div class="muted small">Inga parade enheter än. Tryck på "Para ny enhet" ovan.</div>`;
+      <span class="muted small">${t("dev.trust")}</span>
+      <label class="switch" title="${t("dev.trust")}"><input type="checkbox" data-trust="${d.endpoint_id}" ${d.trusted ? "checked" : ""}><span></span></label>
+      <button class="btn icon danger" title="${t("dev.forget")}" data-forget="${d.endpoint_id}" data-name="${esc(d.display_name)}">${ICON.trash}</button>
+    </div>`).join("") : `<div class="muted small">${t("dev.none")}</div>`;
   document.querySelectorAll("[data-trust]").forEach((el) => el.onchange = run(() => api("devices/trust", { id: el.dataset.trust, trusted: el.checked })));
   document.querySelectorAll("[data-forget]").forEach((el) => el.onclick = run(async () => {
-    if (confirm(`Glömma ${el.dataset.name}? Den måste paras igen för att skicka hit.`)) await api("devices/forget", { id: el.dataset.forget });
+    if (confirm(t("dev.forgetTitle", { name: el.dataset.name }) + "\n\n" + t("dev.forgetBody"))) await api("devices/forget", { id: el.dataset.forget });
   }));
 
   const sel = $("sendTo"), prev = sel.value;
-  sel.innerHTML = active.length ? active.map((d) => `<option value="${d.endpoint_id}">${esc(d.display_name)}${d.online ? "" : " (offline)"}</option>`).join("")
-    : `<option value="">Ingen parad enhet</option>`;
+  sel.innerHTML = active.length ? active.map((d) => `<option value="${d.endpoint_id}">${esc(d.display_name)}${d.online ? "" : " (" + t("dev.offline") + ")"}</option>`).join("")
+    : `<option value="">${t("send.noDevice")}</option>`;
   if (active.some((d) => d.endpoint_id === prev)) sel.value = prev;
 
   $("sends").innerHTML = s.sends.map((x) => {
-    const cls = x.done ? (x.state === "Klar" ? "ok" : "bad") : "busy";
+    const cls = x.done ? (x.state === "done" ? "ok" : "bad") : "busy";
+    const label = t("state." + x.state, { error: tErr(x.error ?? "") });
     return `<div class="item"><div class="avatar">${ICON.file}</div><div class="grow"><div class="title">${esc(x.name)}</div>
-      <div class="muted small">till ${esc(x.device)} · ${size(x.size)} · ${clock(x.at)}</div></div>
-      <span class="state ${cls}">${esc(x.state)}</span></div>`;
+      <div class="muted small">${esc(t("send.toDevice", { device: x.device }))} · ${size(x.size)} · ${clock(x.at)}</div></div>
+      <span class="state ${cls}">${esc(label)}</span></div>`;
   }).join("");
 
-  $("log").innerHTML = s.log.map((l) => `<div class="item"><time>${stamp(l.at)}</time><div class="grow">${esc(l.text)}</div></div>`).join("")
-    || `<div class="muted small">Inget än.</div>`;
+  $("log").innerHTML = s.log.map((l) => `<div class="item"><time>${stamp(l.at)}</time><div class="grow">${esc(l.text ?? tLog("log." + l.key, l.args))}</div></div>`).join("")
+    || `<div class="muted small">${t("hist.empty")}</div>`;
 }
 
 function copy(text) {
-  const done = () => toast("Kopierat");
+  const done = () => toast(t("dev.copied"));
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
   fallbackCopy(text, done);
 }
@@ -464,24 +504,24 @@ function fallbackCopy(text, done) {
   document.execCommand("copy"); t.remove(); done();
 }
 
-$("pairBtn").onclick = run(() => state?.pairing ? api("pair/close", {}) : api("pair/open", { minutes: 15 }));
+$("pairBtn").onclick = run(() => state?.pairing ? api("pair/close", {}) : api("pair/open", {}));
 
 function upload(files) {
   const device = $("sendTo").value;
-  if (!device) return toast("Para en enhet först");
+  if (!device) return toast(t("send.pairFirst"));
   if (!files.length) return;
   const fd = new FormData();
   let total = 0;
   for (const f of files) { fd.append("file", f, f.name); total += f.size; }
   const row = document.createElement("div");
   row.className = "item";
-  row.innerHTML = `<div class="avatar">${ICON.file}</div><div class="grow"><div class="title">Laddar upp ${files.length} fil(er), ${size(total)}</div><div class="bar"><div></div></div></div>`;
+  row.innerHTML = `<div class="avatar">${ICON.file}</div><div class="grow"><div class="title">${esc(t("send.uploading", { count: files.length, size: size(total) }))}</div><div class="bar"><div></div></div></div>`;
   $("uploads").prepend(row);
   const xhr = new XMLHttpRequest();
   xhr.open("POST", "api/send/upload?device=" + encodeURIComponent(device));
   xhr.upload.onprogress = (e) => { if (e.lengthComputable) row.querySelector(".bar > div").style.width = (100 * e.loaded / e.total) + "%"; };
-  xhr.onload = () => { row.remove(); if (xhr.status >= 300) toast(xhr.responseText || "Uppladdningen misslyckades"); refresh(); };
-  xhr.onerror = () => { row.remove(); toast("Uppladdningen avbröts"); };
+  xhr.onload = () => { row.remove(); if (xhr.status >= 300) toast(tErr(xhr.responseText) || t("send.uploadFailed")); refresh(); };
+  xhr.onerror = () => { row.remove(); toast(t("send.uploadAborted")); };
   xhr.send(fd);
 }
 $("files").onchange = (e) => { upload([...e.target.files]); e.target.value = ""; };
@@ -504,7 +544,7 @@ async function browse(path) {
   let data;
   try { data = await api("browse" + (path ? "?path=" + encodeURIComponent(path) : "")); } catch (e) { return toast(e.message); }
   browser.path = data.path;
-  $("dlgPath").textContent = data.path ?? "Tillgängliga platser";
+  $("dlgPath").textContent = data.path ?? t("br.places");
   $("up").disabled = data.path === null;
   $("up").onclick = () => browse(data.parent);
   const list = $("dlgList");
@@ -513,7 +553,7 @@ async function browse(path) {
       ${browser.mode === "send" && data.path ? `<input type="checkbox" data-pick="${i}" ${browser.picked.has(e.path) ? "checked" : ""}>` : ""}
       <div class="avatar">${e.dir ? ICON.folder : ICON.file}</div>
       <div class="grow"><div class="title">${esc(e.name)}</div>${e.dir ? "" : `<div class="muted small">${size(e.size)} · ${stamp(e.modified)}</div>`}</div>
-    </div>`).join("") || `<div class="muted small" style="padding:14px 0">Tom mapp</div>`;
+    </div>`).join("") || `<div class="muted small" style="padding:14px 0">${t("br.empty")}</div>`;
   list.querySelectorAll(".item").forEach((el) => {
     const e = data.entries[el.dataset.i];
     el.onclick = (ev) => {
@@ -533,20 +573,20 @@ async function browse(path) {
 function renderFoot() {
   const foot = $("dlgFoot"), inFolder = browser.path !== null;
   let html = "";
-  if (browser.mode === "dir") html += `<button class="btn" id="mk" ${inFolder ? "" : "disabled"}>Ny mapp</button><button class="btn primary" id="use" ${inFolder ? "" : "disabled"}>Spara här</button>`;
-  if (browser.mode === "send") html += `<span class="muted small">${browser.picked.size} valda</span><button class="btn primary" id="sendPicked" ${browser.picked.size ? "" : "disabled"}>Skicka</button>`;
-  html += `<button class="btn" id="close">Stäng</button>`;
+  if (browser.mode === "dir") html += `<button class="btn" id="mk" ${inFolder ? "" : "disabled"}>${t("br.newFolder")}</button><button class="btn primary" id="use" ${inFolder ? "" : "disabled"}>${t("br.saveHere")}</button>`;
+  if (browser.mode === "send") html += `<span class="muted small">${t("br.selected", { count: browser.picked.size })}</span><button class="btn primary" id="sendPicked" ${browser.picked.size ? "" : "disabled"}>${t("common.send")}</button>`;
+  html += `<button class="btn" id="close">${t("common.close")}</button>`;
   foot.innerHTML = html;
   $("close").onclick = () => $("dlg").close();
   if ($("mk")) $("mk").onclick = async () => {
-    const name = prompt("Namn på ny mapp:");
+    const name = prompt(t("br.folderName"));
     if (!name) return;
     try { const r = await api("mkdir", { path: browser.path, name }); browse(r.path); } catch (e) { toast(e.message); }
   };
-  if ($("use")) $("use").onclick = run(async () => { await api("download-dir", { path: browser.path }); $("dlg").close(); toast("Mottagarmappen ändrad"); });
+  if ($("use")) $("use").onclick = run(async () => { await api("download-dir", { path: browser.path }); $("dlg").close(); toast(t("set.dirChanged")); });
   if ($("sendPicked")) $("sendPicked").onclick = run(async () => {
     const device = $("sendTo").value;
-    if (!device) throw new Error("Para en enhet först");
+    if (!device) throw new Error(t("send.pairFirst"));
     await api("send/path", { device, paths: [...browser.picked] });
     $("dlg").close();
   });
@@ -588,44 +628,55 @@ async function loadSettings() {
   $("sHistory").checked = s.keep_history;
   $("sDebug").checked = s.debug;
 
+  const langs = cfg.languages || {};
+  $("sLang").innerHTML = `<option value="auto">${esc(t("lang.auto"))}</option>` +
+    Object.entries(langs).sort((a, b) => a[1].localeCompare(b[1])).map(([code, name]) =>
+      `<option value="${code}" ${code === s.language ? "selected" : ""}>${esc(name)}</option>`).join("");
+  $("sLang").onchange = run(async () => {
+    const v = $("sLang").value;
+    await api("settings/language", { language: v });
+    await loadLanguage(v);
+    await loadSettings();
+  });
+
   radios($("sTheme"), "theme", localStorage.getItem("dashbeam-theme") || "system",
-    [["system", "System", "Följer enhetens inställning."], ["light", "Ljust"], ["dark", "Mörkt"]],
+    [["system", t("theme.system"), t("theme.systemDesc")], ["light", t("theme.light")], ["dark", t("theme.dark")]],
     (v) => { localStorage.setItem("dashbeam-theme", v); applyTheme(); });
 
   radios($("sDisc"), "disc", s.discoverability, [
-    ["everyone", "Alla", "Enheten och dess namn syns för alla enheter i närheten på det lokala nätverket."],
-    ["paired-only", "Bara parade", "Enheter i närheten ser att enheten finns, men inte dess namn."],
-    ["off", "Av", "Enheten syns inte på det lokala nätverket. Den kan fortfarande skicka till andra."],
+    ["everyone", t("disc.everyone"), t("disc.everyoneDesc")],
+    ["paired-only", t("disc.paired"), t("disc.pairedDesc")],
+    ["off", t("disc.off"), t("disc.offDesc")],
   ], (v) => run(() => api("settings/discoverability", { value: v }))());
 
   $("sNotifyFrame").hidden = !cfg.in_home_assistant;
   $("sPersist").checked = s.notify_persistent;
   const svcs = [...new Set([...cfg.notify_services, ...(s.notify_service ? [s.notify_service] : [])])];
-  $("sNotifySvc").innerHTML = `<option value="">Ingen</option>` +
+  $("sNotifySvc").innerHTML = `<option value="">${t("common.none")}</option>` +
     svcs.map((n) => `<option ${n === s.notify_service ? "selected" : ""}>${esc(n)}</option>`).join("");
 
   radios($("sRelayMode"), "relay", s.relay.mode, [
-    ["default", "Automatiskt (publika relayer)", "Använder iroh:s publika relayer. Bäst för de flesta."],
-    ["custom", "Egna relayer", "Använd din egen relay-server."],
-    ["disabled", "Av", "Bara direktanslutningar. Kan misslyckas bakom strikta NAT."],
+    ["default", t("relay.default"), t("relay.defaultDesc")],
+    ["custom", t("relay.custom"), t("relay.customDesc") + " " + t("relay.privacy")],
+    ["disabled", t("relay.disabled"), t("relay.disabledDesc")],
   ], showNet);
   $("sRelayUrls").value = s.relay.urls.join("\n");
   $("sRelayToken").value = s.relay.auth_token ?? "";
   radios($("sRelayFallback"), "fallback", s.relay.fallback, [
-    ["public", "Använd publika relayer", "Faller tillbaka på iroh:s publika relayer."],
-    ["strict", "Misslyckas", "Överföringen avbryts hellre än att gå via publika relayer."],
+    ["public", t("relay.fallbackPublic"), t("relay.fallbackPublicDesc")],
+    ["strict", t("relay.fallbackStrict"), t("relay.fallbackStrictDesc")],
   ], () => {});
   radios($("sDiscoMode"), "disco", s.discovery.mode, [
-    ["default", "Automatiskt (publik discovery)", "Använder iroh:s publika discovery-servrar."],
-    ["custom", "Egen server", "Publicera och slå upp adresser via din egen pkarr-server över HTTPS."],
+    ["default", t("disco.default"), t("disco.defaultDesc")],
+    ["custom", t("disco.custom"), t("disco.customDesc")],
   ], showNet);
   $("sPkarr").value = s.discovery.pkarr_relay_url ?? "";
   $("sDnsOrigin").value = s.discovery.dns_origin ?? "";
   $("sRelayVerifyRes").textContent = ""; $("sDiscoVerifyRes").textContent = "";
   showNet();
-  $("sRelayStatus").textContent = "Kontrollerar relay…";
+  $("sRelayStatus").textContent = t("relay.checking");
   const rs = await api("settings/relay-status").catch(() => null);
-  $("sRelayStatus").innerHTML = rs ? `<span class="dot ${rs.connected ? "on" : ""}"></span>${rs.connected ? "Ansluten till" : "Ej ansluten till"} ${esc(rs.url ?? rs.kind)}${rs.fellBackToPublic ? " (reserv: publik)" : ""}` : "";
+  $("sRelayStatus").innerHTML = rs ? `<span class="dot ${rs.connected ? "on" : ""}"></span>${esc(t(rs.connected ? "relay.connected" : "relay.notConnected", { url: rs.url ?? rs.kind }))}${rs.fellBackToPublic ? " " + t("relay.fellBack") : ""}` : "";
   showNet();
 }
 function showNet() {
@@ -651,20 +702,20 @@ const saveGeneral = run(() => api("settings/general", {
 document.querySelectorAll("[data-general]").forEach((el) => el.onchange = saveGeneral);
 const saveNotify = (test) => run(() => api("settings/notify", { persistent: $("sPersist").checked, service: $("sNotifySvc").value || null, test }));
 document.querySelectorAll("[data-notify]").forEach((el) => el.onchange = saveNotify(false));
-$("sNotifyTest").onclick = async () => { await saveNotify(true)(); toast("Testavisering skickad"); };
-$("sNameSave").onclick = run(async () => { await api("settings/name", { name: $("sName").value }); toast("Namnet sparat"); });
+$("sNotifyTest").onclick = async () => { await saveNotify(true)(); toast(t("notif.sent")); };
+$("sNameSave").onclick = run(async () => { await api("settings/name", { name: $("sName").value }); toast(t("set.nameSaved")); });
 $("sDirChange").onclick = () => openBrowser("dir", state?.download_dir);
-$("sDirReset").onclick = run(async () => { await api("download-dir/reset", {}); toast("Mottagarmappen återställd"); $("sDir").textContent = state?.download_dir ?? ""; });
-$("sClearLog").onclick = run(async () => { if (confirm("Rensa all historik?")) await api("log/clear", {}); });
+$("sDirReset").onclick = run(async () => { await api("download-dir/reset", {}); toast(t("set.dirReset")); $("sDir").textContent = state?.download_dir ?? ""; });
+$("sClearLog").onclick = run(async () => { if (confirm(t("set.clearConfirm"))) await api("log/clear", {}); });
 $("sNetSave").onclick = run(async () => {
   $("sNetSave").disabled = true;
-  try { await api("settings/network", { relay: relayForm(), discovery: discoForm() }); toast("Nätverket sparat"); }
+  try { await api("settings/network", { relay: relayForm(), discovery: discoForm() }); toast(t("net.saved")); }
   finally { $("sNetSave").disabled = false; }
   await loadSettings();
 });
 async function verify(btn, out, path, body) {
-  btn.disabled = true; out.textContent = "Testar…";
-  try { const r = await api(path, body); out.innerHTML = `<span class="dot on"></span>Fungerar (${r.latencyMs} ms)`; }
+  btn.disabled = true; out.textContent = t("verify.testing");
+  try { const r = await api(path, body); out.innerHTML = `<span class="dot on"></span>${esc(t("verify.ok", { ms: r.latencyMs }))}`; }
   catch (e) { out.innerHTML = `<span class="dot" style="background:var(--destructive)"></span>${esc(e.message)}`; }
   btn.disabled = false;
 }
@@ -680,7 +731,9 @@ function showSettings(on) {
 $("openSettings").onclick = () => showSettings($("settingsView").hidden);
 $("closeSettings").onclick = () => showSettings(false);
 
-refresh().then(() => { if (new URLSearchParams(location.search).get("tab") === "settings") showSettings(true); });
+api("settings").then((c) => loadLanguage(c.settings.language), () => loadLanguage(null))
+  .then(refresh)
+  .then(() => { if (new URLSearchParams(location.search).get("tab") === "settings") showSettings(true); });
 setInterval(() => { if (!$("dlg").open) refresh(); }, 2000);
 </script>
 </body>

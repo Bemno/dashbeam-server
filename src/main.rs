@@ -1,4 +1,5 @@
 mod app;
+mod locales;
 mod settings;
 mod web;
 

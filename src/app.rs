@@ -10,11 +10,12 @@ use engine::{
     PairedDeviceInfo, PairingStatus, ReceiveOptions, RelayModeOption, SendOptions,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use tokio::sync::mpsc;
 use tracing::{error, info, warn};
 
 use crate::settings::{self, DiscoverySettings, RelaySettings, Settings};
-use crate::Event;
+use crate::{locales, Event};
 
 const LOG_LEN: usize = 100;
 /// How long a sent share stays open for the receiver to pull it.
@@ -41,6 +42,7 @@ pub struct Inner {
     settings: RwLock<Settings>,
     set_debug: Box<dyn Fn(bool) + Send + Sync>,
     http: reqwest::Client,
+    ha_language: tokio::sync::OnceCell<Option<String>>,
     log: Mutex<VecDeque<LogEntry>>,
     pairing: Mutex<Option<Pairing>>,
     receiving: Mutex<Option<String>>,
@@ -53,7 +55,14 @@ pub struct Inner {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct LogEntry {
     pub at: u64,
-    pub text: String,
+    /// Translation key below `log.` in the locale files; `args` fill its placeholders.
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub args: Value,
+    /// Entries from before 0.5.0 carry finished Swedish text instead of a key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -69,7 +78,9 @@ pub struct SendStatus {
     pub device: String,
     pub name: String,
     pub size: u64,
+    /// Translation key below `state.`.
     pub state: String,
+    pub error: Option<String>,
     pub done: bool,
     pub at: u64,
 }
@@ -138,6 +149,7 @@ impl App {
             settings: RwLock::new(settings),
             set_debug,
             http: reqwest::Client::new(),
+            ha_language: tokio::sync::OnceCell::new(),
             log: Mutex::new(log),
             pairing: Mutex::new(None),
             receiving: Mutex::new(None),
@@ -164,10 +176,10 @@ impl App {
 
     pub fn set_download_dir(&self, dir: &Path) -> anyhow::Result<()> {
         let dir = self.inside_roots(dir)?;
-        anyhow::ensure!(dir.is_dir(), "inte en mapp");
+        anyhow::ensure!(dir.is_dir(), "err.notDir");
         self.update_settings(|s| s.download_dir = Some(dir.clone()))?;
         *self.download_dir.write().unwrap() = dir.clone();
-        self.log(format!("Mottagarmapp ändrad till {}", dir.display()));
+        self.log("dirChanged", json!({ "dir": dir }));
         Ok(())
     }
 
@@ -176,16 +188,16 @@ impl App {
         let dir = canonical(&self.default_download_dir)?;
         self.update_settings(|s| s.download_dir = None)?;
         *self.download_dir.write().unwrap() = dir.clone();
-        self.log(format!("Mottagarmapp återställd till {}", dir.display()));
+        self.log("dirReset", json!({ "dir": dir }));
         Ok(())
     }
 
     pub fn set_device_name(&self, name: &str) -> anyhow::Result<()> {
         let name = name.trim();
-        anyhow::ensure!(!name.is_empty() && name.chars().count() <= 64, "ogiltigt namn");
+        anyhow::ensure!(!name.is_empty() && name.chars().count() <= 64, "err.invalidName");
         self.node.set_device_display_name(name)?;
         self.update_settings(|s| s.device_name = Some(name.to_string()))?;
-        self.log(format!("Enhetsnamnet ändrat till {name}"));
+        self.log("nameChanged", json!({ "name": name }));
         Ok(())
     }
 
@@ -207,10 +219,14 @@ impl App {
         })
     }
 
+    pub fn set_language(&self, language: Option<String>) -> anyhow::Result<()> {
+        self.update_settings(|s| s.language = language.filter(|l| l != "auto"))
+    }
+
     pub fn set_notify(&self, persistent: bool, service: Option<String>) -> anyhow::Result<()> {
         let service = service.filter(|s| !s.trim().is_empty());
         if let Some(s) = &service {
-            anyhow::ensure!(s.starts_with("notify.") && !s.contains('/'), "ogiltig notify-tjänst");
+            anyhow::ensure!(s.starts_with("notify.") && !s.contains('/'), "err.invalidNotify");
         }
         self.update_settings(|s| {
             s.notify_persistent = persistent;
@@ -227,7 +243,7 @@ impl App {
             s.relay = candidate.relay.clone();
             s.discovery = candidate.discovery.clone();
         })?;
-        self.log("Nätverksinställningarna ändrade".into());
+        self.log("networkChanged", Value::Null);
         Ok(())
     }
 
@@ -238,7 +254,7 @@ impl App {
             .await
             .map_err(|e| anyhow!(e))?;
         if fell_back {
-            self.log("Egna relay-servrar svarar inte, använder publika".into());
+            self.log("relayFallback", Value::Null);
         }
         let discovery = engine::build_discovery_mode(s.discovery.arg()).map_err(|e| anyhow!(e))?;
         Ok((relay, discovery))
@@ -249,15 +265,15 @@ impl App {
         let path = canonical(path)?;
         anyhow::ensure!(
             self.browse_roots.iter().any(|r| path.starts_with(r)),
-            "utanför tillåtna mappar"
+            "err.outsideRoots"
         );
         Ok(path)
     }
 
-    pub fn log(&self, text: String) {
-        info!("{text}");
+    pub fn log(&self, key: &str, args: Value) {
+        info!("{} {}", key, if args.is_null() { String::new() } else { args.to_string() });
         let mut log = self.log.lock().unwrap();
-        log.push_front(LogEntry { at: now_ms(), text });
+        log.push_front(LogEntry { at: now_ms(), key: key.to_string(), args, text: None });
         log.truncate(LOG_LEN);
         if self.settings.read().unwrap().keep_history {
             if let Ok(json) = serde_json::to_vec(&*log) {
@@ -299,7 +315,7 @@ impl App {
             .context("open pairing window")?;
         let pairing = Pairing { code: code.clone(), expires_at: now_ms() + minutes * 60_000 };
         *self.pairing.lock().unwrap() = Some(pairing.clone());
-        self.log(format!("Parning öppen i {minutes} min"));
+        self.log("pairingOpen", json!({ "minutes": minutes }));
         info!("pairing code:\n\n{code}\n");
         Ok(pairing)
     }
@@ -307,7 +323,7 @@ impl App {
     pub async fn close_pairing(&self) {
         self.node.stop_pairing_host().await;
         *self.pairing.lock().unwrap() = None;
-        self.log("Parning stängd".into());
+        self.log("pairingClosed", Value::Null);
     }
 
     /// Trusts only the device just paired, so a device the user turned off stays off.
@@ -344,25 +360,25 @@ impl App {
                     self.trust_new_pairings();
                 }
                 let name = json["display_name"].as_str().unwrap_or("?");
-                self.log(format!("Parad med {name}"));
-                self.notify("DashBeam", &format!("Parad med {name}")).await;
+                self.log("paired", json!({ "name": name }));
+                self.notify("notify.paired", &[("name", name.to_string())]).await;
             }
             "pairing-host-expired" => {
                 *self.pairing.lock().unwrap() = None;
-                self.log("Parningsfönstret gick ut".into());
+                self.log("pairingExpired", Value::Null);
             }
             "device-unpaired" => {
                 let name = json["display_name"]
                     .as_str()
                     .or(json["endpoint_id"].as_str())
                     .unwrap_or("?");
-                self.log(format!("Parning borttagen: {name}"));
+                self.log("unpaired", json!({ "name": name }));
             }
             "paired-invite-received" => self.on_invite(&json),
             "paired-invite-response" => {
                 if json["response"] == "declined" {
                     let id = json["endpoint_id"].as_str().unwrap_or("");
-                    self.update_send_for_device(id, "Nekad av mottagaren");
+                    self.update_send_for_device(id, "declined");
                 }
             }
             "receive-progress" | "paired-device-presence" | "nearby-device-found"
@@ -384,20 +400,15 @@ impl App {
             .device(endpoint_id)
             .filter(|d| d.pairing_status == PairingStatus::Active && d.trusted)
         else {
-            self.log(format!(
-                "Ignorerade fil från {} (inte parad och betrodd)",
-                json["sender_name"].as_str().unwrap_or(endpoint_id)
-            ));
+            self.log("ignored", json!({ "name": json["sender_name"].as_str().unwrap_or(endpoint_id) }));
             return;
         };
         let fallback: String = endpoint_id.chars().take(12).collect();
         let folder = engine::sanitize_folder_name(device.display_name.trim(), &fallback);
-        self.log(format!(
-            "{} skickar {} fil(er), {}",
-            device.display_name,
-            json["file_count"].as_u64().unwrap_or(0),
-            human_size(size)
-        ));
+        self.log(
+            "incoming",
+            json!({ "name": device.display_name, "count": json["file_count"].as_u64().unwrap_or(0), "size": size }),
+        );
         let _ = self.jobs_tx.send(Invite {
             ticket: ticket.to_string(),
             endpoint_id: endpoint_id.to_string(),
@@ -437,17 +448,21 @@ impl App {
         .await;
         *self.receiving.lock().unwrap() = None;
         match result {
-            Ok(r) => {
-                self.log(format!("Mottaget från {}: {} → {}", invite.folder, r.message, output_dir.display()));
+            Ok(_) => {
+                self.log("received", json!({ "name": invite.folder, "size": invite.size, "dir": output_dir }));
                 self.notify(
-                    "DashBeam",
-                    &format!("Fil från {} ({}) sparad i {}", invite.folder, human_size(invite.size), output_dir.display()),
+                    "notify.received",
+                    &[
+                        ("name", invite.folder.clone()),
+                        ("size", human_size(invite.size)),
+                        ("dir", output_dir.display().to_string()),
+                    ],
                 )
                 .await;
             }
             Err(e) => {
                 error!("download failed: {e:#}");
-                self.log(format!("Mottagning från {} misslyckades: {e:#}", invite.folder));
+                self.log("receiveFailed", json!({ "name": invite.folder, "error": format!("{e:#}") }));
             }
         }
     }
@@ -462,17 +477,14 @@ impl App {
         let device = self
             .device(&device_id)
             .filter(|d| d.pairing_status == PairingStatus::Active)
-            .context("okänd eller inte aktiv enhet")?;
-        anyhow::ensure!(!paths.is_empty(), "inga filer valda");
+            .context("err.unknownDevice")?;
+        anyhow::ensure!(!paths.is_empty(), "err.noFiles");
         let (count, size) = paths.iter().fold((0u32, 0u64), |(c, s), p| {
             let (pc, ps) = count_files(p);
             (c + pc, s + ps)
         });
-        let name = if paths.len() == 1 {
-            paths[0].file_name().unwrap_or_default().to_string_lossy().into_owned()
-        } else {
-            format!("{} objekt", paths.len())
-        };
+        let first = paths[0].file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let name = if paths.len() == 1 { first } else { format!("{first} +{}", paths.len() - 1) };
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         {
             let mut sends = self.sends.lock().unwrap();
@@ -484,24 +496,40 @@ impl App {
                     device: device.display_name.clone(),
                     name: name.clone(),
                     size,
-                    state: "Förbereder".into(),
+                    state: "preparing".into(),
+                    error: None,
                     done: false,
                     at: now_ms(),
                 },
             );
             sends.truncate(20);
         }
-        self.log(format!("Skickar {name} ({}) till {}", human_size(size), device.display_name));
+        self.log("sending", json!({ "name": name, "size": size, "device": device.display_name }));
 
         let app = self.clone();
         tokio::spawn(async move {
-            let outcome = app.run_send(id, &device, paths, name, count, size).await;
-            let (state, line) = match outcome {
-                Ok(state) => (state.clone(), format!("Skicka till {}: {state}", device.display_name)),
-                Err(e) => (format!("Fel: {e:#}"), format!("Skicka till {} misslyckades: {e:#}", device.display_name)),
-            };
-            app.set_send(id, &state, true);
-            app.log(line);
+            let outcome = app.run_send(id, &device, paths, name.clone(), count, size).await;
+            let who = json!({ "name": name, "device": device.display_name });
+            match outcome {
+                Ok(state) => {
+                    app.set_send(id, state, true);
+                    let key = match state {
+                        "done" => "sendDone",
+                        "declined" => "sendDeclined",
+                        _ => "sendTimeout",
+                    };
+                    app.log(key, who);
+                }
+                Err(e) => {
+                    let error = format!("{e:#}");
+                    if let Some(s) = app.sends.lock().unwrap().iter_mut().find(|s| s.id == id) {
+                        s.state = "error".into();
+                        s.error = Some(error.clone());
+                        s.done = true;
+                    }
+                    app.log("sendFailed", json!({ "name": name, "device": device.display_name, "error": error }));
+                }
+            }
             if let Some(dir) = cleanup {
                 let _ = tokio::fs::remove_dir_all(dir).await;
             }
@@ -517,7 +545,7 @@ impl App {
         name: String,
         count: u32,
         size: u64,
-    ) -> anyhow::Result<String> {
+    ) -> anyhow::Result<&'static str> {
         let (relay_mode, discovery_mode) = self.transfer_network().await?;
         let options = SendOptions {
             relay_mode,
@@ -535,24 +563,24 @@ impl App {
             items: None,
         };
         let share = engine::start_share_items(paths, options, &None, Some(metadata)).await?;
-        self.set_send(id, "Väntar på mottagaren", false);
+        self.set_send(id, "waiting", false);
         let delivered = self
             .node
             .invite_paired_device(&device.endpoint_id, &share.ticket, count, size)
             .await?;
-        anyhow::ensure!(delivered, "enheten svarar inte (är appen igång?)");
+        anyhow::ensure!(delivered, "err.notResponding");
 
         let started = Instant::now();
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
             if share.completed_peers() > 0 {
-                return Ok("Klar".into());
+                return Ok("done");
             }
-            if self.send_state(id).is_some_and(|s| s.starts_with("Nekad")) {
-                return Ok("Nekad av mottagaren".into());
+            if self.send_state(id).is_some_and(|s| s == "declined") {
+                return Ok("declined");
             }
             if started.elapsed() > SEND_WINDOW {
-                return Ok("Tidsgräns, mottagaren hämtade aldrig".into());
+                return Ok("timeout");
             }
         }
     }
@@ -584,11 +612,33 @@ impl App {
         std::env::var("SUPERVISOR_TOKEN").ok().filter(|t| !t.is_empty())
     }
 
+    /// The panel's language choice, else Home Assistant's, else English.
+    pub async fn language(&self) -> &'static str {
+        if let Some(l) = self.settings().language.filter(|l| l != "auto") {
+            return locales::resolve(&l);
+        }
+        let ha = self
+            .ha_language
+            .get_or_init(|| async {
+                let token = Self::supervisor_token()?;
+                let r = self.http.get("http://supervisor/core/api/config").bearer_auth(token).send().await.ok()?;
+                let v: Value = r.json().await.ok()?;
+                v["language"].as_str().map(str::to_string)
+            })
+            .await;
+        ha.as_deref().map(locales::resolve).unwrap_or("en")
+    }
+
+    pub fn ha_language(&self) -> Option<String> {
+        self.ha_language.get().cloned().flatten()
+    }
+
     /// Home Assistant notifications; a no-op outside the add-on.
-    pub async fn notify(&self, title: &str, message: &str) {
+    pub async fn notify(&self, key: &str, args: &[(&str, String)]) {
         let Some(token) = Self::supervisor_token() else { return };
         let s = self.settings();
-        let body = serde_json::json!({ "title": title, "message": message });
+        let message = locales::t(self.language().await, key, args);
+        let body = serde_json::json!({ "title": "DashBeam", "message": message });
         let mut targets = Vec::new();
         if s.notify_persistent {
             targets.push("persistent_notification/create".to_string());
@@ -636,7 +686,7 @@ impl App {
 }
 
 fn canonical(path: &Path) -> anyhow::Result<PathBuf> {
-    let p = std::fs::canonicalize(path).with_context(|| format!("{} finns inte", path.display()))?;
+    let p = std::fs::canonicalize(path).with_context(|| format!("err.notFound: {}", path.display()))?;
     // Windows canonicalize adds \\?\, which the iroh export and the UI do not want.
     #[cfg(windows)]
     let p = PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\").to_string());

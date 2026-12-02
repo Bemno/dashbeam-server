@@ -44,6 +44,8 @@ pub async fn serve(app: App, port: u16, allow: Option<IpAddr>) -> anyhow::Result
         .route("/api/send/upload", post(send_upload))
         .route("/api/settings", get(get_settings))
         .route("/api/settings/name", post(set_name))
+        .route("/api/settings/language", post(set_language))
+        .route("/locales/{lang}", get(locale))
         .route("/api/settings/relay-status", get(relay_status))
         .route("/api/settings/discoverability", post(set_discoverability))
         .route("/api/settings/general", post(set_general))
@@ -102,7 +104,8 @@ struct PairOpen {
 }
 
 async fn pair_open(State(app): State<App>, Json(b): Json<PairOpen>) -> ApiResult<Json<serde_json::Value>> {
-    let p = app.open_pairing(b.minutes.unwrap_or(15).clamp(1, 1440)).await?;
+    let minutes = b.minutes.or(app.settings().pair_minutes).unwrap_or(15);
+    let p = app.open_pairing(minutes.clamp(1, 1440)).await?;
     Ok(Json(json!(p)))
 }
 
@@ -119,11 +122,7 @@ struct Trust {
 
 async fn trust(State(app): State<App>, Json(b): Json<Trust>) -> ApiResult<StatusCode> {
     let d = app.node.trust_paired(&b.id, b.trusted)?;
-    app.log(format!(
-        "{}: {}",
-        d.display_name,
-        if b.trusted { "tar emot automatiskt" } else { "tar inte emot längre" }
-    ));
+    app.log(if b.trusted { "trustOn" } else { "trustOff" }, json!({ "name": d.display_name }));
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -205,7 +204,7 @@ async fn mkdir(State(app): State<App>, Json(b): Json<Mkdir>) -> ApiResult<Json<s
     let parent = app.inside_roots(&b.path)?;
     let name = engine::sanitize_folder_name(b.name.trim(), "");
     if name.is_empty() {
-        return Err(anyhow::anyhow!("ogiltigt namn").into());
+        return Err(anyhow::anyhow!("err.invalidName").into());
     }
     let dir = parent.join(name);
     std::fs::create_dir_all(&dir)?;
@@ -284,7 +283,33 @@ async fn get_settings(State(app): State<App>) -> Json<serde_json::Value> {
         "settings": s,
         "notify_services": app.notify_services().await,
         "in_home_assistant": std::env::var("SUPERVISOR_TOKEN").is_ok_and(|t| !t.is_empty()),
+        "language": app.language().await,
+        "ha_language": app.ha_language(),
+        "languages": serde_json::from_str::<serde_json::Value>(crate::locales::LANGUAGES).unwrap_or_default(),
     }))
+}
+
+async fn locale(axum::extract::Path(lang): axum::extract::Path<String>) -> Response {
+    let lang = lang.trim_end_matches(".json");
+    match crate::locales::file(crate::locales::resolve(lang)) {
+        Some(f) => ([(axum::http::header::CONTENT_TYPE, "application/json")], f).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct Language {
+    language: Option<String>,
+}
+
+async fn set_language(State(app): State<App>, Json(b): Json<Language>) -> ApiResult<StatusCode> {
+    if let Some(l) = b.language.as_deref().filter(|l| *l != "auto") {
+        if crate::locales::file(l).is_none() {
+            return Err(anyhow::anyhow!("err.invalidName").into());
+        }
+    }
+    app.set_language(b.language)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
@@ -330,7 +355,7 @@ struct Notify {
 async fn set_notify(State(app): State<App>, Json(b): Json<Notify>) -> ApiResult<StatusCode> {
     app.set_notify(b.persistent, b.service)?;
     if b.test == Some(true) {
-        app.notify("DashBeam", "Testavisering från DashBeam").await;
+        app.notify("notify.test", &[]).await;
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -347,13 +372,13 @@ async fn set_network(State(app): State<App>, Json(b): Json<Network>) -> ApiResul
 }
 
 async fn verify_relays(Json(b): Json<crate::settings::RelaySettings>) -> ApiResult<Json<serde_json::Value>> {
-    let arg = b.arg().ok_or_else(|| anyhow::anyhow!("välj egna relay-servrar först"))?;
+    let arg = b.arg().ok_or_else(|| anyhow::anyhow!("err.customRelayFirst"))?;
     let r = engine::verify_relays(arg).await.map_err(|e| anyhow::anyhow!(e))?;
     Ok(Json(json!(r)))
 }
 
 async fn verify_discovery(Json(b): Json<crate::settings::DiscoverySettings>) -> ApiResult<Json<serde_json::Value>> {
-    let arg = b.arg().ok_or_else(|| anyhow::anyhow!("välj egen discovery-server först"))?;
+    let arg = b.arg().ok_or_else(|| anyhow::anyhow!("err.customDiscoveryFirst"))?;
     let r = engine::verify_discovery(arg).await.map_err(|e| anyhow::anyhow!(e))?;
     Ok(Json(json!(r)))
 }

@@ -1,11 +1,12 @@
 name: DashBeam
-version: "0.4.0"
+version: "0.5.0"
 slug: dashbeam
 description: Headless DashBeam device - auto-receive files from paired devices, send from the sidebar panel
 url: https://github.com/Bemno/dashbeam-server
 image: ghcr.io/bemno/{arch}-addon-dashbeam
 arch:
   - amd64
+  - aarch64
 startup: application
 boot: auto
 init: false

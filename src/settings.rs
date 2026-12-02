@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 pub struct Settings {
     pub download_dir: Option<PathBuf>,
     pub device_name: Option<String>,
+    /// A locale code, or None to follow Home Assistant / the browser.
+    pub language: Option<String>,
     pub discoverability: Discoverability,
     pub trust_new_devices: bool,
     pub pair_minutes: Option<u64>,
@@ -26,6 +28,7 @@ impl Default for Settings {
         Self {
             download_dir: None,
             device_name: None,
+            language: None,
             discoverability: Discoverability::PairedOnly,
             trust_new_devices: true,
             pair_minutes: None,

@@ -20,14 +20,16 @@ to a known commit.
 - Sidebar panel in Home Assistant: devices, pairing, receive folder, sending, event log
 - Identity and pairings are kept in the add-on's `/data`, so they are part of HA backups
 
-The panel is in Swedish for now.
+The panel follows Home Assistant's language (or one picked under settings) and has the same
+25 languages as the DashBeam apps, plus Swedish.
 
 ## Install in Home Assistant
 
 1. Settings → Add-ons → Add-on store → ⋮ → Repositories, add
    `https://github.com/Bemno/dashbeam-server`.
-2. Install **DashBeam** and start it. Only `amd64` images are built at the moment.
-3. Open **DashBeam** in the sidebar, press *Para ny enhet* (pair new device), and enter the
+2. Install **DashBeam** and start it. Images are built for `amd64` and `aarch64`
+   (Raspberry Pi 4/5 with the 64-bit HA OS).
+3. Open **DashBeam** in the sidebar, press *Pair new device*, and enter the
    code in the DashBeam app: Paired devices → Pair new device → Enter pairing code.
 
 See [dashbeam/DOCS.md](dashbeam/DOCS.md) for the options.
