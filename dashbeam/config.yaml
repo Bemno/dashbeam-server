@@ -15,6 +15,7 @@ panel_icon: mdi:share-variant
 panel_title: DashBeam
 # mDNS and direct LAN paths need the host network; iroh needs no open ports.
 host_network: true
+homeassistant_api: true
 map:
   - type: share
     read_only: false
