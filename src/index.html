@@ -5,116 +5,215 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DashBeam</title>
 <style>
+/* Tokens follow the DashBeam app (frontend/src/index.css, light and .dark). */
 :root {
-  --bg: #f4f5f7; --card: #fff; --text: #1c1f24; --muted: #6b7280; --line: #e3e6ea;
-  --accent: #0b7cd6; --accent-text: #fff; --ok: #1f9d55; --warn: #c27c0e; --bad: #c8372d;
-  --radius: 12px;
+  --background: #ffffff; --foreground: #262626; --card: #ffffff;
+  --primary: #262626; --primary-foreground: #fafafa;
+  --muted: rgba(0,0,0,.04); --frame: rgba(0,0,0,.03); --muted-foreground: #686868;
+  --border: rgba(0,0,0,.08); --input: rgba(0,0,0,.10);
+  --success: #10b981; --destructive: #ef4444; --warning: #f59e0b;
+  --radius: 10px; --shadow: 0 1px 0 rgba(0,0,0,.06);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #111315; --card: #1c1f22; --text: #e6e8eb; --muted: #9aa1a9; --line: #2c3035;
-          --accent: #3d9bea; }
+  :root {
+    --background: #161616; --foreground: #f5f5f5; --card: #1a1a1a;
+    --primary: #f5f5f5; --primary-foreground: #262626;
+    --muted: rgba(255,255,255,.04); --frame: rgba(255,255,255,.03); --muted-foreground: #818181;
+    --border: rgba(255,255,255,.06); --input: rgba(255,255,255,.08);
+    --destructive: #f05252; --shadow: 0 -1px 0 rgba(255,255,255,.06);
+  }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text);
-  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 860px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-header h1 { font-size: 20px; margin: 0; }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
-.dot.on { background: var(--ok); }
-.muted { color: var(--muted); }
+html, body { background: var(--background); }
+body { margin: 0; color: var(--foreground); font-size: 15px; line-height: 1.45;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.page { max-width: 672px; margin: 0 auto; padding: 24px 12px 88px; }
+
+.frame { background: var(--frame); border-radius: 18px; padding: 4px; }
+.frame + .frame { margin-top: 16px; }
+.frame-head { padding: 18px 20px 14px; }
+.frame-title { font-weight: 600; font-size: 14px; }
+.frame-desc { color: var(--muted-foreground); font-size: 13px; margin-top: 2px; }
+.panel { position: relative; background: var(--background); border: 1px solid var(--border); border-radius: 14px;
+  padding: 20px; box-shadow: var(--shadow); }
+.panel + .panel { margin-top: 4px; }
+
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--muted); border-radius: var(--radius); padding: 4px; }
+.tab { border: 0; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 16px; padding: 8px 0;
+  border-radius: 7px; cursor: pointer; }
+.tab.on { background: var(--background); color: var(--foreground); box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 0 0 1px var(--border); }
+.tabs-wrap { padding: 16px 16px 12px; }
+
+h2 { font-size: 24px; font-weight: 600; text-align: center; margin: 8px 0 6px; }
+.lead { color: var(--muted-foreground); text-align: center; margin: 0 auto 20px; max-width: 420px; }
+.muted { color: var(--muted-foreground); }
 .small { font-size: 13px; }
-section { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
-section h2 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
-section h2 .grow { flex: 1; }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
-.row:first-of-type { border-top: 0; }
-.row .grow { flex: 1 1 180px; min-width: 0; }
-.row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button, select { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
-  color: var(--text); padding: 7px 12px; cursor: pointer; }
-button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-button.danger { color: var(--bad); }
-button:disabled { opacity: .5; cursor: default; }
-.switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; }
-.pair { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; margin-top: 12px;
-  padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); }
-.pair svg { width: 180px; height: 180px; background: #fff; border-radius: 8px; padding: 6px; display: block; }
-.code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all;
-  background: var(--bg); padding: 8px; border-radius: 8px; user-select: all; }
-.drop { display: block; margin-top: 8px; border: 2px dashed var(--line); border-radius: var(--radius); padding: 22px; text-align: center; cursor: pointer; }
-.drop.over { border-color: var(--accent); }
-.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 6px; }
-.bar > div { height: 100%; background: var(--accent); width: 0; }
+.label { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px;
+  border-radius: var(--radius); border: 1px solid var(--border); background: var(--background); color: var(--foreground);
+  font: inherit; font-weight: 500; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--muted); }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.btn.primary:hover { opacity: .92; }
+.btn.xl { height: 44px; width: 100%; font-size: 16px; }
+.btn.icon { width: 36px; padding: 0; }
+.btn.danger { color: var(--destructive); }
+.btn:disabled { opacity: .64; cursor: default; }
+.stack > * + * { margin-top: 10px; }
+
+select { width: 100%; height: 40px; border-radius: var(--radius); border: 1px solid var(--input); background: var(--background);
+  color: var(--foreground); font: inherit; padding: 0 12px; }
+
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 220px;
+  margin: 14px 0 18px; border: 2px dashed var(--input); border-radius: 14px; background: var(--muted);
+  color: var(--muted-foreground); text-align: center; cursor: pointer; padding: 20px; }
+.drop svg.i { width: 44px; height: 44px; color: var(--foreground); stroke-width: 1.6; }
+.drop.over { border-color: var(--foreground); }
+
+.item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.item:first-child { border-top: 0; }
+.item .grow { flex: 1; min-width: 0; }
+.item .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--muted); display: grid; place-items: center; flex: none; position: relative; }
+.avatar .dot { position: absolute; right: 0; bottom: 0; border: 2px solid var(--background); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted-foreground); display: inline-block; flex: none; }
+.dot.on { background: var(--success); }
+.bar { height: 6px; background: var(--muted); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.bar > div { height: 100%; background: var(--primary); width: 0; transition: width .2s; }
 .state { font-size: 13px; white-space: nowrap; }
-.state.ok { color: var(--ok); } .state.bad { color: var(--bad); } .state.busy { color: var(--warn); }
-.path { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all; }
-.log { max-height: 260px; overflow: auto; font-size: 13px; }
-.log div { padding: 3px 0; border-top: 1px solid var(--line); }
-.log time { color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; }
-dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text);
-  width: min(640px, 94vw); padding: 0; }
-dialog::backdrop { background: rgba(0,0,0,.45); }
+.state.ok { color: var(--success); } .state.bad { color: var(--destructive); } .state.busy { color: var(--muted-foreground); }
+
+/* Switch, like the app's settings toggles. */
+.switch { position: relative; width: 36px; height: 20px; flex: none; }
+.switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 10px; background: var(--input); transition: background .15s; }
+.switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.switch input:checked + span { background: var(--primary); }
+.switch input:checked + span::after { transform: translateX(16px); background: var(--primary-foreground); }
+
+/* Waiting animation: the app's "listening for connection" rings. */
+.rings { position: relative; width: 210px; height: 210px; margin: 10px auto 18px; }
+.rings div { position: absolute; border-radius: 50%; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.rings .r1 { width: 210px; height: 210px; background: var(--muted); }
+.rings .r2 { width: 130px; height: 130px; background: var(--input); animation: pulse 2.4s ease-in-out infinite; }
+.rings .r3 { width: 50px; height: 50px; background: var(--muted-foreground); opacity: .5; }
+.rings.busy .r3 { background: var(--success); opacity: 1; }
+@keyframes pulse { 50% { width: 160px; height: 160px; } }
+.status-line { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 500; }
+
+.pathbox { display: flex; align-items: center; gap: 8px; border: 1px solid var(--input); border-radius: var(--radius); padding: 6px 6px 6px 12px; }
+.pathbox .path { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.codebox { display: flex; align-items: center; gap: 8px; border: 1px solid var(--input); border-radius: var(--radius); padding: 6px 6px 6px 12px; }
+.codebox code { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr { display: flex; justify-content: center; margin: 6px 0 14px; }
+.qr svg { width: 200px; height: 200px; background: #fff; border-radius: 12px; padding: 8px; border: 1px solid var(--border); }
+
+.log .item { padding: 8px 0; font-size: 13px; }
+.log time { color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--background); border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px; font-size: 14px; }
+footer .ver { color: var(--muted-foreground); padding-right: 12px; border-right: 1px solid var(--border); }
+
+dialog { border: 1px solid var(--border); border-radius: 18px; background: var(--background); color: var(--foreground);
+  width: min(560px, 94vw); padding: 0; }
+dialog::backdrop { background: rgba(0,0,0,.4); }
 .dlg-head, .dlg-foot { padding: 12px 16px; display: flex; gap: 8px; align-items: center; }
-.dlg-head { border-bottom: 1px solid var(--line); }
-.dlg-foot { border-top: 1px solid var(--line); justify-content: flex-end; flex-wrap: wrap; }
+.dlg-head { border-bottom: 1px solid var(--border); }
+.dlg-head .path { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.dlg-foot { border-top: 1px solid var(--border); justify-content: flex-end; flex-wrap: wrap; }
 .dlg-list { max-height: 55vh; overflow: auto; padding: 0 16px; }
-.entry { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
-.entry:first-child { border-top: 0; }
-.entry .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
-  padding: 9px 14px; border-radius: 8px; font-size: 14px; display: none; max-width: 90vw; }
-@media (max-width: 560px) { .pair { grid-template-columns: 1fr; justify-items: center; } }
+.dlg-list .item { cursor: pointer; }
+.toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); background: var(--primary); color: var(--primary-foreground);
+  padding: 10px 14px; border-radius: var(--radius); font-size: 14px; display: none; max-width: 90vw; z-index: 10; }
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <span id="net" class="dot"></span>
-    <h1 id="title">DashBeam</h1>
-    <span id="netText" class="muted small"></span>
-  </header>
-
-  <section>
-    <h2><span class="grow">Enheter</span><button id="pairBtn" class="primary">Para ny enhet</button></h2>
-    <div id="pairBox"></div>
-    <div id="devices"></div>
-  </section>
-
-  <section>
-    <h2>Skicka</h2>
-    <div class="row" style="border:0;padding-top:0">
-      <span class="muted">Till</span>
-      <select id="sendTo" class="grow"></select>
+<div class="page">
+  <div class="frame">
+    <div class="tabs-wrap">
+      <div class="tabs">
+        <button class="tab on" data-tab="send">Skicka</button>
+        <button class="tab" data-tab="receive">Ta emot</button>
+        <button class="tab" data-tab="devices">Enheter</button>
+      </div>
     </div>
-    <label class="drop" id="drop">
-      <input id="files" type="file" multiple hidden>
-      Släpp filer här eller <u>välj filer</u>
-    </label>
-    <div style="margin-top:10px"><button id="fromServer">Välj från servern…</button></div>
-    <div id="uploads"></div>
-    <div id="sends"></div>
-  </section>
 
-  <section>
-    <h2>Mottagning</h2>
-    <div class="muted small">Filer från betrodda enheter sparas automatiskt i en undermapp per enhet:</div>
-    <div class="row" style="border:0">
-      <span class="path grow" id="dlDir"></span>
-      <button id="showReceived">Visa</button>
-      <button id="changeDir">Byt mapp…</button>
+    <div class="panel" id="tab-send">
+      <h2>Skicka</h2>
+      <p class="lead">Dela filer eller mappar med en parad enhet via krypterade peer-to-peer-anslutningar.</p>
+      <div class="label">Till</div>
+      <select id="sendTo"></select>
+      <label class="drop" id="drop">
+        <input id="files" type="file" multiple hidden>
+        <svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+        <span>Släpp filer här<br>eller välj filer att skicka</span>
+      </label>
+      <div class="stack">
+        <button class="btn primary xl" id="pickFiles">Välj filer
+          <svg class="i" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></button>
+        <button class="btn primary xl" id="fromServer">Välj från servern
+          <svg class="i" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.68.9H18a2 2 0 0 1 2 2v2"/></svg></button>
+      </div>
+      <div id="uploads" style="margin-top:14px"></div>
+      <div id="sends"></div>
     </div>
-    <div id="receiving" class="state busy"></div>
-  </section>
 
-  <section>
-    <h2>Händelser</h2>
-    <div class="log" id="log"></div>
-  </section>
-</main>
+    <div class="panel" id="tab-receive" hidden>
+      <h2>Ta emot</h2>
+      <p class="lead">Filer från betrodda enheter tas emot automatiskt, i en mapp per enhet.</p>
+      <div class="status-line"><span class="dot" id="recvDot"></span><span id="recvText"></span></div>
+      <div class="rings" id="rings"><div class="r1"></div><div class="r2"></div><div class="r3"></div></div>
+      <div class="label">Sparas i</div>
+      <div class="pathbox">
+        <span class="path" id="dlDir"></span>
+        <button class="btn" id="showReceived">Visa</button>
+        <button class="btn" id="changeDir">Byt</button>
+      </div>
+    </div>
+
+    <div class="panel" id="tab-devices" hidden>
+      <div class="item" style="padding-top:0">
+        <div class="avatar"><svg class="i" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/></svg></div>
+        <div class="grow"><div class="title" id="myName"></div><div class="muted small">Den här enheten</div></div>
+        <button class="btn primary" id="pairBtn">Para ny enhet</button>
+      </div>
+      <div id="pairBox"></div>
+    </div>
+  </div>
+
+  <div class="frame" id="devicesFrame" hidden>
+    <div class="frame-head">
+      <div class="frame-title">Parade enheter</div>
+      <div class="frame-desc">Para dina enheter en gång och skicka sedan filer utan att kopiera tickets.</div>
+    </div>
+    <div class="panel"><div id="devices"></div></div>
+  </div>
+
+  <div class="frame">
+    <div class="frame-head">
+      <div class="frame-title">Historik</div>
+      <div class="frame-desc">Parningar, mottagna och skickade filer.</div>
+    </div>
+    <div class="panel log" id="log"></div>
+  </div>
+</div>
+
+<footer>
+  <span class="ver" id="ver"></span>
+  <span class="dot" id="net"></span><span id="netText" class="muted"></span>
+</footer>
 
 <dialog id="dlg">
-  <div class="dlg-head"><button id="up">↑</button><span class="path grow" id="dlgPath"></span></div>
+  <div class="dlg-head">
+    <button class="btn icon" id="up" title="Upp"><svg class="i" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></button>
+    <span class="path" id="dlgPath"></span>
+  </div>
   <div class="dlg-list" id="dlgList"></div>
   <div class="dlg-foot" id="dlgFoot"></div>
 </dialog>
@@ -124,6 +223,14 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 const $ = (id) => document.getElementById(id);
 let state = null;
 
+const ICON = {
+  phone: '<svg class="i" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>',
+  desktop: '<svg class="i" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>',
+  folder: '<svg class="i" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
+  file: '<svg class="i" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>',
+  copy: '<svg class="i" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+  trash: '<svg class="i" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+};
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const size = (b) => { const u = ["B", "kB", "MB", "GB", "TB"]; let i = 0; while (b >= 1000 && i < 4) { b /= 1000; i++; } return (i ? b.toFixed(1) : b) + " " + u[i]; };
 const clock = (ms) => new Date(ms).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
@@ -142,46 +249,58 @@ async function api(path, body) {
 }
 const run = (fn) => async (...a) => { try { await fn(...a); await refresh(); } catch (e) { toast(e.message); } };
 
+let tab = new URLSearchParams(location.search).get("tab") || localStorage.getItem("dashbeam-tab") || "send";
+function showTab(name) {
+  tab = name; localStorage.setItem("dashbeam-tab", name);
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  for (const t of ["send", "receive", "devices"]) $("tab-" + t).hidden = t !== name;
+  $("devicesFrame").hidden = name !== "devices";
+}
+document.querySelectorAll(".tab").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+showTab(tab);
+
 async function refresh() {
-  try { state = await api("status"); } catch (e) { $("netText").textContent = "Får ingen kontakt med tillägget"; return; }
+  try { state = await api("status"); } catch (e) { $("netText").textContent = "Får ingen kontakt med tillägget"; $("net").classList.remove("on"); return; }
   render();
 }
 
 function render() {
   const s = state;
-  $("title").textContent = "DashBeam · " + s.name;
+  $("ver").textContent = "v" + s.version;
   $("net").classList.toggle("on", s.network_ready);
-  $("netText").textContent = s.network_ready ? "Ansluten" : "Startar nätverket…";
+  $("netText").textContent = (s.network_ready ? "Ansluten" : "Startar nätverket…") + " · " + s.name;
+  $("myName").textContent = s.name;
   $("dlDir").textContent = s.download_dir;
-  $("receiving").textContent = s.receiving ? "Tar emot från " + s.receiving + "…" : "";
+
+  $("recvDot").classList.toggle("on", !!s.receiving);
+  $("recvText").textContent = s.receiving ? "Tar emot från " + s.receiving : "Väntar på filer";
+  $("rings").classList.toggle("busy", !!s.receiving);
 
   const p = s.pairing;
   $("pairBtn").textContent = p ? "Stäng parning" : "Para ny enhet";
+  $("pairBtn").classList.toggle("primary", !p);
   $("pairBox").innerHTML = p ? `
-    <div class="pair">
-      <div>${p.qr}</div>
-      <div>
-        <div style="font-weight:600">Parningskod</div>
-        <div class="muted small" style="margin:4px 0 8px">I DashBeam: Paired devices → Pair new device → Enter pairing code (eller skanna).
-          Öppen till ${clock(p.expires_at)}, en enhet per gång.</div>
-        <div class="code" id="code">${esc(p.code)}</div>
-        <button style="margin-top:8px" id="copyCode">Kopiera</button>
-      </div>
+    <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:4px">
+      <div class="qr">${p.qr}</div>
+      <div class="label">Parningskod</div>
+      <div class="codebox"><code>${esc(p.code)}</code><button class="btn primary icon" id="copyCode" title="Kopiera">${ICON.copy}</button></div>
+      <p class="muted small" style="margin:10px 0 0">Skanna eller kopiera koden på enheten du vill para: Paired devices → Pair new device.
+        Öppen till ${clock(p.expires_at)}, en enhet per gång.</p>
     </div>` : "";
   if (p) $("copyCode").onclick = () => copy(p.code);
 
   const active = s.devices.filter((d) => d.pairing_status === "active");
   $("devices").innerHTML = s.devices.length ? s.devices.map((d) => `
-    <div class="row">
-      <span class="dot ${d.online ? "on" : ""}" title="${d.online ? "Online" : "Offline"}"></span>
+    <div class="item">
+      <div class="avatar">${d.device_type === "phone" ? ICON.phone : ICON.desktop}<span class="dot ${d.online ? "on" : ""}"></span></div>
       <div class="grow">
-        <div class="name">${esc(d.display_name)}</div>
-        <div class="muted small">${esc(d.device_type)} · ${esc(d.os)}${d.pairing_status !== "active" ? " · <b>" + esc(d.pairing_status) + "</b>" : ""}
-          · senast ${stamp(d.last_seen_at)}</div>
+        <div class="title">${esc(d.display_name)}</div>
+        <div class="muted small">${d.online ? "Online" : "Senast " + stamp(d.last_seen_at)}${d.pairing_status !== "active" ? " · " + esc(d.pairing_status) : ""}</div>
       </div>
-      <label class="switch"><input type="checkbox" data-trust="${d.endpoint_id}" ${d.trusted ? "checked" : ""}> Ta emot automatiskt</label>
-      <button class="danger" data-forget="${d.endpoint_id}" data-name="${esc(d.display_name)}">Glöm</button>
-    </div>`).join("") : `<div class="muted">Inga parade enheter än. Tryck på "Para ny enhet".</div>`;
+      <span class="muted small">Auto</span>
+      <label class="switch" title="Ta emot automatiskt"><input type="checkbox" data-trust="${d.endpoint_id}" ${d.trusted ? "checked" : ""}><span></span></label>
+      <button class="btn icon danger" title="Glöm" data-forget="${d.endpoint_id}" data-name="${esc(d.display_name)}">${ICON.trash}</button>
+    </div>`).join("") : `<div class="muted small">Inga parade enheter än. Tryck på "Para ny enhet" ovan.</div>`;
   document.querySelectorAll("[data-trust]").forEach((el) => el.onchange = run(() => api("devices/trust", { id: el.dataset.trust, trusted: el.checked })));
   document.querySelectorAll("[data-forget]").forEach((el) => el.onclick = run(async () => {
     if (confirm(`Glömma ${el.dataset.name}? Den måste paras igen för att skicka hit.`)) await api("devices/forget", { id: el.dataset.forget });
@@ -194,12 +313,13 @@ function render() {
 
   $("sends").innerHTML = s.sends.map((x) => {
     const cls = x.done ? (x.state === "Klar" ? "ok" : "bad") : "busy";
-    return `<div class="row"><div class="grow"><div class="name">${esc(x.name)}</div>
+    return `<div class="item"><div class="avatar">${ICON.file}</div><div class="grow"><div class="title">${esc(x.name)}</div>
       <div class="muted small">till ${esc(x.device)} · ${size(x.size)} · ${clock(x.at)}</div></div>
       <span class="state ${cls}">${esc(x.state)}</span></div>`;
   }).join("");
 
-  $("log").innerHTML = s.log.map((l) => `<div><time>${stamp(l.at)}</time>${esc(l.text)}</div>`).join("") || `<div class="muted">Inget än.</div>`;
+  $("log").innerHTML = s.log.map((l) => `<div class="item"><time>${stamp(l.at)}</time><div class="grow">${esc(l.text)}</div></div>`).join("")
+    || `<div class="muted small">Inget än.</div>`;
 }
 
 function copy(text) {
@@ -222,8 +342,8 @@ function upload(files) {
   let total = 0;
   for (const f of files) { fd.append("file", f, f.name); total += f.size; }
   const row = document.createElement("div");
-  row.className = "row";
-  row.innerHTML = `<div class="grow"><div class="name">Laddar upp ${files.length} fil(er), ${size(total)}</div><div class="bar"><div></div></div></div>`;
+  row.className = "item";
+  row.innerHTML = `<div class="avatar">${ICON.file}</div><div class="grow"><div class="title">Laddar upp ${files.length} fil(er), ${size(total)}</div><div class="bar"><div></div></div></div>`;
   $("uploads").prepend(row);
   const xhr = new XMLHttpRequest();
   xhr.open("POST", "api/send/upload?device=" + encodeURIComponent(device));
@@ -233,6 +353,7 @@ function upload(files) {
   xhr.send(fd);
 }
 $("files").onchange = (e) => { upload([...e.target.files]); e.target.value = ""; };
+$("pickFiles").onclick = () => $("files").click();
 const drop = $("drop");
 drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
@@ -256,13 +377,12 @@ async function browse(path) {
   $("up").onclick = () => browse(data.parent);
   const list = $("dlgList");
   list.innerHTML = data.entries.map((e, i) => `
-    <div class="entry" data-i="${i}">
+    <div class="item" data-i="${i}">
       ${browser.mode === "send" && data.path ? `<input type="checkbox" data-pick="${i}" ${browser.picked.has(e.path) ? "checked" : ""}>` : ""}
-      <span>${e.dir ? "📁" : "📄"}</span>
-      <span class="grow">${esc(e.name)}</span>
-      <span class="muted small">${e.dir ? "" : size(e.size)}</span>
-    </div>`).join("") || `<div class="muted" style="padding:12px 0">Tom mapp</div>`;
-  list.querySelectorAll(".entry").forEach((el) => {
+      <div class="avatar">${e.dir ? ICON.folder : ICON.file}</div>
+      <div class="grow"><div class="title">${esc(e.name)}</div>${e.dir ? "" : `<div class="muted small">${size(e.size)} · ${stamp(e.modified)}</div>`}</div>
+    </div>`).join("") || `<div class="muted small" style="padding:14px 0">Tom mapp</div>`;
+  list.querySelectorAll(".item").forEach((el) => {
     const e = data.entries[el.dataset.i];
     el.onclick = (ev) => {
       if (ev.target.matches("input")) return;
@@ -281,9 +401,9 @@ async function browse(path) {
 function renderFoot() {
   const foot = $("dlgFoot"), inFolder = browser.path !== null;
   let html = "";
-  if (browser.mode === "dir") html += `<button id="mk" ${inFolder ? "" : "disabled"}>Ny mapp…</button><button class="primary" id="use" ${inFolder ? "" : "disabled"}>Spara här</button>`;
-  if (browser.mode === "send") html += `<span class="muted small">${browser.picked.size} valda</span><button class="primary" id="sendPicked" ${browser.picked.size ? "" : "disabled"}>Skicka</button>`;
-  html += `<button id="close">Stäng</button>`;
+  if (browser.mode === "dir") html += `<button class="btn" id="mk" ${inFolder ? "" : "disabled"}>Ny mapp</button><button class="btn primary" id="use" ${inFolder ? "" : "disabled"}>Spara här</button>`;
+  if (browser.mode === "send") html += `<span class="muted small">${browser.picked.size} valda</span><button class="btn primary" id="sendPicked" ${browser.picked.size ? "" : "disabled"}>Skicka</button>`;
+  html += `<button class="btn" id="close">Stäng</button>`;
   foot.innerHTML = html;
   $("close").onclick = () => $("dlg").close();
   if ($("mk")) $("mk").onclick = async () => {

@@ -70,6 +70,7 @@ async fn status(State(app): State<App>) -> ApiResult<Json<serde_json::Value>> {
         json!({ "code": p.code, "expires_at": p.expires_at, "qr": qr })
     });
     Ok(Json(json!({
+        "version": env!("CARGO_PKG_VERSION"),
         "name": info.display_name,
         "endpoint_id": info.endpoint_id,
         "network_ready": app.node.is_network_ready(),

@@ -1,5 +1,5 @@
 name: DashBeam
-version: "0.2.0"
+version: "0.3.0"
 slug: dashbeam
 description: Headless DashBeam device - auto-receive files from paired devices, send from the sidebar panel
 url: https://github.com/Bemno/dashbeam-server
