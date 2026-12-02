@@ -14,14 +14,13 @@
   --success: #10b981; --destructive: #ef4444; --warning: #f59e0b;
   --radius: 10px; --shadow: 0 1px 0 rgba(0,0,0,.06);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+html.dark {
+  color-scheme: dark;
     --background: #161616; --foreground: #f5f5f5; --card: #1a1a1a;
     --primary: #f5f5f5; --primary-foreground: #262626;
     --muted: rgba(255,255,255,.04); --frame: rgba(255,255,255,.03); --muted-foreground: #818181;
     --border: rgba(255,255,255,.06); --input: rgba(255,255,255,.08);
     --destructive: #f05252; --shadow: 0 -1px 0 rgba(255,255,255,.06);
-  }
 }
 * { box-sizing: border-box; }
 html, body { background: var(--background); }
@@ -118,6 +117,36 @@ select { width: 100%; height: 40px; border-radius: var(--radius); border: 1px so
 footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--background); border-top: 1px solid var(--border);
   display: flex; align-items: center; gap: 12px; padding: 10px 16px; font-size: 14px; }
 footer .ver { color: var(--muted-foreground); padding-right: 12px; border-right: 1px solid var(--border); }
+footer .spacer { flex: 1; }
+footer .btn.icon { border: 0; background: transparent; }
+footer .btn.icon:hover, footer .btn.icon.on { background: var(--muted); }
+
+/* Settings view, like the app's settings pages. */
+.back { display: flex; align-items: center; gap: 8px; margin: 0 4px 16px; }
+.back h1 { font-size: 22px; font-weight: 600; margin: 0; }
+.set { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); }
+.set:first-child { border-top: 0; padding-top: 0; }
+.set:last-child { padding-bottom: 0; }
+.set .grow { flex: 1; min-width: 0; }
+.set .t { font-weight: 500; font-size: 14px; }
+.set .d { color: var(--muted-foreground); font-size: 13px; margin-top: 2px; }
+.set.col { flex-direction: column; align-items: stretch; }
+input[type=text], input[type=url], input[type=password], input[type=number], textarea {
+  width: 100%; border-radius: var(--radius); border: 1px solid var(--input); background: var(--background);
+  color: var(--foreground); font: inherit; font-size: 14px; padding: 8px 12px; }
+input[type=number] { width: 90px; }
+textarea { min-height: 72px; resize: vertical; }
+.inline { display: flex; gap: 8px; align-items: center; }
+.inline > input, .inline > select { flex: 1; min-width: 0; }
+.radio { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.radio + .radio { margin-top: 8px; }
+.radio.on { border-color: var(--foreground); }
+.radio input { margin: 3px 0 0; accent-color: var(--primary); }
+.radio .t { font-weight: 500; font-size: 14px; }
+.radio .d { color: var(--muted-foreground); font-size: 13px; }
+.sub { margin-top: 12px; }
+.sub > * + * { margin-top: 10px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted-foreground); }
 
 dialog { border: 1px solid var(--border); border-radius: 18px; background: var(--background); color: var(--foreground);
   width: min(560px, 94vw); padding: 0; }
@@ -134,7 +163,7 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 </style>
 </head>
 <body>
-<div class="page">
+<div class="page" id="mainView">
   <div class="frame">
     <div class="tabs-wrap">
       <div class="tabs">
@@ -204,9 +233,112 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
   </div>
 </div>
 
+<div class="page" id="settingsView" hidden>
+  <div class="back">
+    <button class="btn icon" id="closeSettings" title="Tillbaka"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+    <h1>Inställningar</h1>
+  </div>
+
+  <div class="frame">
+    <div class="frame-head"><div class="frame-title">Allmänt</div><div class="frame-desc">Namn, mottagning och parning.</div></div>
+    <div class="panel">
+      <div class="set col">
+        <div><div class="t">Enhetsnamn</div><div class="d">Det namn dina parade enheter ser.</div></div>
+        <div class="inline"><input type="text" id="sName" maxlength="64"><button class="btn primary" id="sNameSave">Spara</button></div>
+      </div>
+      <div class="set col">
+        <div><div class="t">Mottagarmapp</div><div class="d">Filer sparas i en undermapp per enhet.</div></div>
+        <div class="pathbox"><span class="path" id="sDir"></span><button class="btn" id="sDirChange">Byt</button><button class="btn" id="sDirReset">Återställ</button></div>
+      </div>
+      <div class="set">
+        <div class="grow"><div class="t">Ta emot automatiskt från nya enheter</div><div class="d">En nyparad enhet får skicka hit direkt utan att du godkänner. Kan ändras per enhet under Enheter.</div></div>
+        <label class="switch"><input type="checkbox" id="sTrust" data-general><span></span></label>
+      </div>
+      <div class="set">
+        <div class="grow"><div class="t">Parningsfönster</div><div class="d">Hur länge parningskoden gäller, i minuter.</div></div>
+        <input type="number" id="sPairMin" min="1" max="1440" data-general>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="frame-head"><div class="frame-title">Utseende</div><div class="frame-desc">Tema för den här sidan.</div></div>
+    <div class="panel" id="sTheme"></div>
+  </div>
+
+  <div class="frame">
+    <div class="frame-head"><div class="frame-title">Din synlighet</div><div class="frame-desc">Hur andra enheter på det lokala nätverket kan hitta den här enheten.</div></div>
+    <div class="panel" id="sDisc"></div>
+  </div>
+
+  <div class="frame" id="sNotifyFrame">
+    <div class="frame-head"><div class="frame-title">Aviseringar</div><div class="frame-desc">Meddelanden när en enhet paras eller en fil tas emot.</div></div>
+    <div class="panel">
+      <div class="set">
+        <div class="grow"><div class="t">Visa i Home Assistant</div><div class="d">Avisering under klockan i HA:s sidomeny.</div></div>
+        <label class="switch"><input type="checkbox" id="sPersist" data-notify><span></span></label>
+      </div>
+      <div class="set col">
+        <div><div class="t">Skicka till mobilen</div><div class="d">En notify-tjänst, t.ex. Home Assistant-appen i telefonen.</div></div>
+        <div class="inline"><select id="sNotifySvc" data-notify></select><button class="btn" id="sNotifyTest">Testa</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="frame-head"><div class="frame-title">Relay-servrar</div><div class="frame-desc">Vilka iroh-relayer som används för NAT-genomträngning och krypterad reservanslutning.</div></div>
+    <div class="panel">
+      <div id="sRelayMode"></div>
+      <div class="sub" id="sRelayCustom">
+        <div><div class="label">Relay-adresser</div><textarea id="sRelayUrls" placeholder="https://relay.example.com"></textarea><div class="muted small">En HTTPS-adress per rad.</div></div>
+        <div><div class="label">Åtkomsttoken (valfri)</div><input type="password" id="sRelayToken" autocomplete="off"></div>
+        <div><div class="label">Om egna relayer inte svarar</div><div id="sRelayFallback"></div></div>
+        <div class="inline"><button class="btn" id="sRelayVerify">Testa anslutning</button><span class="pill" id="sRelayVerifyRes"></span></div>
+      </div>
+      <div class="pill" style="margin-top:12px" id="sRelayStatus"></div>
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="frame-head"><div class="frame-title">Discovery-server</div><div class="frame-desc">Hur enheter hittar varandra via publik nyckel (pkarr). Skilt från relayerna.</div></div>
+    <div class="panel">
+      <div id="sDiscoMode"></div>
+      <div class="sub" id="sDiscoCustom">
+        <div><div class="label">pkarr-adress</div><input type="url" id="sPkarr" placeholder="https://dns.example.com/pkarr"></div>
+        <div><div class="label">DNS-ursprung (valfritt)</div><input type="text" id="sDnsOrigin" placeholder="example.com"></div>
+        <div class="inline"><button class="btn" id="sDiscoVerify">Testa anslutning</button><span class="pill" id="sDiscoVerifyRes"></span></div>
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;margin:12px 4px 0"><button class="btn primary" id="sNetSave">Spara nätverk</button></div>
+
+  <div class="frame" style="margin-top:16px">
+    <div class="frame-head"><div class="frame-title">Historik och felsökning</div></div>
+    <div class="panel">
+      <div class="set">
+        <div class="grow"><div class="t">Spara historik</div><div class="d">Behåll händelselistan när tillägget startas om.</div></div>
+        <label class="switch"><input type="checkbox" id="sHistory" data-general><span></span></label>
+      </div>
+      <div class="set">
+        <div class="grow"><div class="t">Rensa historik</div><div class="d">Tömmer listan med parningar och överföringar.</div></div>
+        <button class="btn danger" id="sClearLog">Rensa</button>
+      </div>
+      <div class="set">
+        <div class="grow"><div class="t">Debugloggning</div><div class="d">Utförlig logg i tilläggets logg i Home Assistant. Gäller direkt.</div></div>
+        <label class="switch"><input type="checkbox" id="sDebug" data-general><span></span></label>
+      </div>
+      <div class="set">
+        <div class="grow"><div class="t">Enhets-id</div><div class="d" id="sId" style="word-break:break-all"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <footer>
   <span class="ver" id="ver"></span>
   <span class="dot" id="net"></span><span id="netText" class="muted"></span>
+  <span class="spacer"></span>
+  <button class="btn icon" id="openSettings" title="Inställningar"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </footer>
 
 <dialog id="dlg">
@@ -424,7 +556,131 @@ $("changeDir").onclick = () => openBrowser("dir", state?.download_dir);
 $("showReceived").onclick = () => openBrowser("view", state?.download_dir);
 $("fromServer").onclick = () => openBrowser("send", state?.download_dir);
 
-refresh();
+// Theme: the app's System / Light / Dark choice, kept in this browser.
+const themeMq = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const t = localStorage.getItem("dashbeam-theme") || "system";
+  document.documentElement.classList.toggle("dark", t === "dark" || (t === "system" && themeMq.matches));
+}
+themeMq.onchange = applyTheme;
+applyTheme();
+
+function radios(el, name, value, options, onchange) {
+  el.innerHTML = options.map(([v, t, d]) => `
+    <label class="radio ${v === value ? "on" : ""}"><input type="radio" name="${name}" value="${v}" ${v === value ? "checked" : ""}>
+      <div><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ""}</div></label>`).join("");
+  el.querySelectorAll("input").forEach((i) => i.onchange = () => {
+    el.querySelectorAll(".radio").forEach((r) => r.classList.toggle("on", r.contains(i)));
+    onchange(i.value);
+  });
+}
+const radioValue = (el) => el.querySelector("input:checked")?.value;
+
+let cfg = null;
+async function loadSettings() {
+  try { cfg = await api("settings"); } catch (e) { return toast(e.message); }
+  const s = cfg.settings;
+  $("sName").value = state?.name ?? "";
+  $("sDir").textContent = state?.download_dir ?? "";
+  $("sId").textContent = state?.endpoint_id ?? "";
+  $("sTrust").checked = s.trust_new_devices;
+  $("sPairMin").value = s.pair_minutes ?? 15;
+  $("sHistory").checked = s.keep_history;
+  $("sDebug").checked = s.debug;
+
+  radios($("sTheme"), "theme", localStorage.getItem("dashbeam-theme") || "system",
+    [["system", "System", "Följer enhetens inställning."], ["light", "Ljust"], ["dark", "Mörkt"]],
+    (v) => { localStorage.setItem("dashbeam-theme", v); applyTheme(); });
+
+  radios($("sDisc"), "disc", s.discoverability, [
+    ["everyone", "Alla", "Enheten och dess namn syns för alla enheter i närheten på det lokala nätverket."],
+    ["paired-only", "Bara parade", "Enheter i närheten ser att enheten finns, men inte dess namn."],
+    ["off", "Av", "Enheten syns inte på det lokala nätverket. Den kan fortfarande skicka till andra."],
+  ], (v) => run(() => api("settings/discoverability", { value: v }))());
+
+  $("sNotifyFrame").hidden = !cfg.in_home_assistant;
+  $("sPersist").checked = s.notify_persistent;
+  const svcs = [...new Set([...cfg.notify_services, ...(s.notify_service ? [s.notify_service] : [])])];
+  $("sNotifySvc").innerHTML = `<option value="">Ingen</option>` +
+    svcs.map((n) => `<option ${n === s.notify_service ? "selected" : ""}>${esc(n)}</option>`).join("");
+
+  radios($("sRelayMode"), "relay", s.relay.mode, [
+    ["default", "Automatiskt (publika relayer)", "Använder iroh:s publika relayer. Bäst för de flesta."],
+    ["custom", "Egna relayer", "Använd din egen relay-server."],
+    ["disabled", "Av", "Bara direktanslutningar. Kan misslyckas bakom strikta NAT."],
+  ], showNet);
+  $("sRelayUrls").value = s.relay.urls.join("\n");
+  $("sRelayToken").value = s.relay.auth_token ?? "";
+  radios($("sRelayFallback"), "fallback", s.relay.fallback, [
+    ["public", "Använd publika relayer", "Faller tillbaka på iroh:s publika relayer."],
+    ["strict", "Misslyckas", "Överföringen avbryts hellre än att gå via publika relayer."],
+  ], () => {});
+  radios($("sDiscoMode"), "disco", s.discovery.mode, [
+    ["default", "Automatiskt (publik discovery)", "Använder iroh:s publika discovery-servrar."],
+    ["custom", "Egen server", "Publicera och slå upp adresser via din egen pkarr-server över HTTPS."],
+  ], showNet);
+  $("sPkarr").value = s.discovery.pkarr_relay_url ?? "";
+  $("sDnsOrigin").value = s.discovery.dns_origin ?? "";
+  $("sRelayVerifyRes").textContent = ""; $("sDiscoVerifyRes").textContent = "";
+  showNet();
+  $("sRelayStatus").textContent = "Kontrollerar relay…";
+  const rs = await api("settings/relay-status").catch(() => null);
+  $("sRelayStatus").innerHTML = rs ? `<span class="dot ${rs.connected ? "on" : ""}"></span>${rs.connected ? "Ansluten till" : "Ej ansluten till"} ${esc(rs.url ?? rs.kind)}${rs.fellBackToPublic ? " (reserv: publik)" : ""}` : "";
+  showNet();
+}
+function showNet() {
+  $("sRelayCustom").hidden = radioValue($("sRelayMode")) !== "custom";
+  $("sDiscoCustom").hidden = radioValue($("sDiscoMode")) !== "custom";
+}
+const relayForm = () => ({
+  mode: radioValue($("sRelayMode")),
+  urls: $("sRelayUrls").value.split("\n").map((u) => u.trim()).filter(Boolean),
+  auth_token: $("sRelayToken").value || null,
+  fallback: radioValue($("sRelayFallback")),
+});
+const discoForm = () => ({
+  mode: radioValue($("sDiscoMode")),
+  pkarr_relay_url: $("sPkarr").value.trim() || null,
+  dns_origin: $("sDnsOrigin").value.trim() || null,
+});
+
+const saveGeneral = run(() => api("settings/general", {
+  trust_new_devices: $("sTrust").checked, pair_minutes: Number($("sPairMin").value) || 15,
+  keep_history: $("sHistory").checked, debug: $("sDebug").checked,
+}));
+document.querySelectorAll("[data-general]").forEach((el) => el.onchange = saveGeneral);
+const saveNotify = (test) => run(() => api("settings/notify", { persistent: $("sPersist").checked, service: $("sNotifySvc").value || null, test }));
+document.querySelectorAll("[data-notify]").forEach((el) => el.onchange = saveNotify(false));
+$("sNotifyTest").onclick = async () => { await saveNotify(true)(); toast("Testavisering skickad"); };
+$("sNameSave").onclick = run(async () => { await api("settings/name", { name: $("sName").value }); toast("Namnet sparat"); });
+$("sDirChange").onclick = () => openBrowser("dir", state?.download_dir);
+$("sDirReset").onclick = run(async () => { await api("download-dir/reset", {}); toast("Mottagarmappen återställd"); $("sDir").textContent = state?.download_dir ?? ""; });
+$("sClearLog").onclick = run(async () => { if (confirm("Rensa all historik?")) await api("log/clear", {}); });
+$("sNetSave").onclick = run(async () => {
+  $("sNetSave").disabled = true;
+  try { await api("settings/network", { relay: relayForm(), discovery: discoForm() }); toast("Nätverket sparat"); }
+  finally { $("sNetSave").disabled = false; }
+  await loadSettings();
+});
+async function verify(btn, out, path, body) {
+  btn.disabled = true; out.textContent = "Testar…";
+  try { const r = await api(path, body); out.innerHTML = `<span class="dot on"></span>Fungerar (${r.latencyMs} ms)`; }
+  catch (e) { out.innerHTML = `<span class="dot" style="background:var(--destructive)"></span>${esc(e.message)}`; }
+  btn.disabled = false;
+}
+$("sRelayVerify").onclick = () => verify($("sRelayVerify"), $("sRelayVerifyRes"), "settings/verify-relays", relayForm());
+$("sDiscoVerify").onclick = () => verify($("sDiscoVerify"), $("sDiscoVerifyRes"), "settings/verify-discovery", discoForm());
+
+function showSettings(on) {
+  $("mainView").hidden = on; $("settingsView").hidden = !on;
+  $("openSettings").classList.toggle("on", on);
+  if (on) loadSettings();
+  scrollTo(0, 0);
+}
+$("openSettings").onclick = () => showSettings($("settingsView").hidden);
+$("closeSettings").onclick = () => showSettings(false);
+
+refresh().then(() => { if (new URLSearchParams(location.search).get("tab") === "settings") showSettings(true); });
 setInterval(() => { if (!$("dlg").open) refresh(); }, 2000);
 </script>
 </body>

@@ -1,6 +1,6 @@
 [package]
 name = "dashbeam-server"
-version = "0.3.1"
+version = "0.4.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 rust-version = "1.91"
@@ -21,6 +21,8 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 # [patch] only applies from the root workspace, so engine's own patch must be repeated here.
 [patch.crates-io]

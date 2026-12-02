@@ -4,20 +4,23 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anyhow::Context;
+use anyhow::{anyhow, Context};
 use engine::{
-    AddrInfoOptions, DiscoveryModeOption, FileMetadata, NodeService, PairedDeviceInfo,
-    PairingStatus, ReceiveOptions, RelayModeOption, SendOptions,
+    AddrInfoOptions, Discoverability, DiscoveryModeOption, FileMetadata, NodeService,
+    PairedDeviceInfo, PairingStatus, ReceiveOptions, RelayModeOption, SendOptions,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use tracing::{error, info, warn};
 
+use crate::settings::{self, DiscoverySettings, RelaySettings, Settings};
 use crate::Event;
 
 const LOG_LEN: usize = 100;
 /// How long a sent share stays open for the receiver to pull it.
 const SEND_WINDOW: Duration = Duration::from_secs(60 * 60);
+/// A device whose `paired_at` is this fresh counts as the one `device-paired` was about.
+const NEW_PAIRING: u64 = 120_000;
 
 #[derive(Clone)]
 pub struct App(Arc<Inner>);
@@ -32,8 +35,12 @@ impl std::ops::Deref for App {
 pub struct Inner {
     pub node: NodeService,
     data_dir: PathBuf,
+    default_download_dir: PathBuf,
     download_dir: RwLock<PathBuf>,
     pub browse_roots: Vec<PathBuf>,
+    settings: RwLock<Settings>,
+    set_debug: Box<dyn Fn(bool) + Send + Sync>,
+    http: reqwest::Client,
     log: Mutex<VecDeque<LogEntry>>,
     pairing: Mutex<Option<Pairing>>,
     receiving: Mutex<Option<String>>,
@@ -43,7 +50,7 @@ pub struct Inner {
     jobs_rx: tokio::sync::Mutex<mpsc::UnboundedReceiver<Invite>>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct LogEntry {
     pub at: u64,
     pub text: String,
@@ -74,16 +81,18 @@ struct Invite {
     size: u64,
 }
 
-#[derive(Serialize, Deserialize, Default)]
-struct WebSettings {
-    download_dir: Option<PathBuf>,
-}
-
 pub fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+/// Relay and discovery for the node itself, resolved like the app does at start.
+pub async fn node_network(s: &Settings) -> anyhow::Result<(RelayModeOption, DiscoveryModeOption)> {
+    let (relay, _) = engine::resolve_node_relay_mode(s.relay.arg()).await.map_err(|e| anyhow!(e))?;
+    let discovery = engine::build_discovery_mode(s.discovery.arg()).map_err(|e| anyhow!(e))?;
+    Ok((relay, discovery))
 }
 
 impl App {
@@ -92,13 +101,12 @@ impl App {
         data_dir: &Path,
         default_download_dir: &Path,
         browse_roots: Vec<PathBuf>,
+        settings: Settings,
+        set_debug: Box<dyn Fn(bool) + Send + Sync>,
     ) -> anyhow::Result<Self> {
-        let settings: WebSettings = std::fs::read(data_dir.join("web.json"))
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
         let download_dir = settings
             .download_dir
+            .clone()
             .unwrap_or_else(|| default_download_dir.to_path_buf());
         std::fs::create_dir_all(&download_dir)
             .with_context(|| format!("create {}", download_dir.display()))?;
@@ -111,13 +119,26 @@ impl App {
             browse_roots.iter().filter_map(|r| canonical(r).ok()).collect()
         };
 
+        let log: VecDeque<LogEntry> = if settings.keep_history {
+            std::fs::read(data_dir.join("history.json"))
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_default()
+        } else {
+            VecDeque::new()
+        };
+
         let (jobs_tx, jobs_rx) = mpsc::unbounded_channel();
         Ok(App(Arc::new(Inner {
             node,
             data_dir: data_dir.to_path_buf(),
+            default_download_dir: default_download_dir.to_path_buf(),
             download_dir: RwLock::new(download_dir),
             browse_roots: roots,
-            log: Mutex::new(VecDeque::new()),
+            settings: RwLock::new(settings),
+            set_debug,
+            http: reqwest::Client::new(),
+            log: Mutex::new(log),
             pairing: Mutex::new(None),
             receiving: Mutex::new(None),
             sends: Mutex::new(Vec::new()),
@@ -127,6 +148,16 @@ impl App {
         })))
     }
 
+    pub fn settings(&self) -> Settings {
+        self.settings.read().unwrap().clone()
+    }
+
+    fn update_settings(&self, f: impl FnOnce(&mut Settings)) -> anyhow::Result<()> {
+        let mut s = self.settings.write().unwrap();
+        f(&mut s);
+        settings::save(&self.data_dir, &s)
+    }
+
     pub fn download_dir(&self) -> PathBuf {
         self.download_dir.read().unwrap().clone()
     }
@@ -134,11 +165,83 @@ impl App {
     pub fn set_download_dir(&self, dir: &Path) -> anyhow::Result<()> {
         let dir = self.inside_roots(dir)?;
         anyhow::ensure!(dir.is_dir(), "inte en mapp");
-        let settings = WebSettings { download_dir: Some(dir.clone()) };
-        std::fs::write(self.data_dir.join("web.json"), serde_json::to_vec_pretty(&settings)?)?;
+        self.update_settings(|s| s.download_dir = Some(dir.clone()))?;
         *self.download_dir.write().unwrap() = dir.clone();
         self.log(format!("Mottagarmapp ändrad till {}", dir.display()));
         Ok(())
+    }
+
+    pub fn reset_download_dir(&self) -> anyhow::Result<()> {
+        std::fs::create_dir_all(&self.default_download_dir)?;
+        let dir = canonical(&self.default_download_dir)?;
+        self.update_settings(|s| s.download_dir = None)?;
+        *self.download_dir.write().unwrap() = dir.clone();
+        self.log(format!("Mottagarmapp återställd till {}", dir.display()));
+        Ok(())
+    }
+
+    pub fn set_device_name(&self, name: &str) -> anyhow::Result<()> {
+        let name = name.trim();
+        anyhow::ensure!(!name.is_empty() && name.chars().count() <= 64, "ogiltigt namn");
+        self.node.set_device_display_name(name)?;
+        self.update_settings(|s| s.device_name = Some(name.to_string()))?;
+        self.log(format!("Enhetsnamnet ändrat till {name}"));
+        Ok(())
+    }
+
+    pub async fn set_discoverability(&self, d: Discoverability) -> anyhow::Result<()> {
+        self.node.set_discoverability(d).await?;
+        self.update_settings(|s| s.discoverability = d)
+    }
+
+    pub fn set_general(&self, trust_new: bool, pair_minutes: u64, keep_history: bool, debug: bool) -> anyhow::Result<()> {
+        (self.set_debug)(debug);
+        if !keep_history {
+            let _ = std::fs::remove_file(self.data_dir.join("history.json"));
+        }
+        self.update_settings(|s| {
+            s.trust_new_devices = trust_new;
+            s.pair_minutes = Some(pair_minutes.clamp(1, 1440));
+            s.keep_history = keep_history;
+            s.debug = debug;
+        })
+    }
+
+    pub fn set_notify(&self, persistent: bool, service: Option<String>) -> anyhow::Result<()> {
+        let service = service.filter(|s| !s.trim().is_empty());
+        if let Some(s) = &service {
+            anyhow::ensure!(s.starts_with("notify.") && !s.contains('/'), "ogiltig notify-tjänst");
+        }
+        self.update_settings(|s| {
+            s.notify_persistent = persistent;
+            s.notify_service = service;
+        })
+    }
+
+    pub async fn set_network(&self, relay: RelaySettings, discovery: DiscoverySettings) -> anyhow::Result<()> {
+        engine::build_relay_mode(relay.arg()).map_err(|e| anyhow!(e))?;
+        let candidate = Settings { relay, discovery, ..self.settings() };
+        let (relay_mode, discovery_mode) = node_network(&candidate).await?;
+        self.node.reconfigure_network(relay_mode.into(), discovery_mode).await?;
+        self.update_settings(|s| {
+            s.relay = candidate.relay.clone();
+            s.discovery = candidate.discovery.clone();
+        })?;
+        self.log("Nätverksinställningarna ändrade".into());
+        Ok(())
+    }
+
+    /// Relay and discovery for one transfer, with the configured fallback.
+    async fn transfer_network(&self) -> anyhow::Result<(RelayModeOption, DiscoveryModeOption)> {
+        let s = self.settings();
+        let (relay, fell_back) = engine::resolve_relay_mode_with_fallback(s.relay.arg())
+            .await
+            .map_err(|e| anyhow!(e))?;
+        if fell_back {
+            self.log("Egna relay-servrar svarar inte, använder publika".into());
+        }
+        let discovery = engine::build_discovery_mode(s.discovery.arg()).map_err(|e| anyhow!(e))?;
+        Ok((relay, discovery))
     }
 
     /// Resolves `path` and refuses anything outside the browse roots.
@@ -156,6 +259,16 @@ impl App {
         let mut log = self.log.lock().unwrap();
         log.push_front(LogEntry { at: now_ms(), text });
         log.truncate(LOG_LEN);
+        if self.settings.read().unwrap().keep_history {
+            if let Ok(json) = serde_json::to_vec(&*log) {
+                let _ = std::fs::write(self.data_dir.join("history.json"), json);
+            }
+        }
+    }
+
+    pub fn clear_log(&self) {
+        self.log.lock().unwrap().clear();
+        let _ = std::fs::remove_file(self.data_dir.join("history.json"));
     }
 
     pub fn log_entries(&self) -> Vec<LogEntry> {
@@ -197,12 +310,15 @@ impl App {
         self.log("Parning stängd".into());
     }
 
-    pub fn trust_all_active(&self) {
+    /// Trusts only the device just paired, so a device the user turned off stays off.
+    fn trust_new_pairings(&self) {
         let Ok(devices) = self.node.list_paired() else { return };
-        for d in devices
-            .iter()
-            .filter(|d| d.pairing_status == PairingStatus::Active && !d.trusted)
-        {
+        let now = now_ms();
+        for d in devices.iter().filter(|d| {
+            d.pairing_status == PairingStatus::Active
+                && !d.trusted
+                && now.saturating_sub(d.paired_at) < NEW_PAIRING
+        }) {
             match self.node.trust_paired(&d.endpoint_id, true) {
                 Ok(_) => info!(name = %d.display_name, "marked trusted"),
                 Err(e) => warn!(name = %d.display_name, "trust failed: {e:#}"),
@@ -222,11 +338,14 @@ impl App {
         let payload = event.payload.as_deref().unwrap_or("");
         let json: serde_json::Value = serde_json::from_str(payload).unwrap_or_default();
         match event.name.as_str() {
-            // The payload has only the name, so re-scan the store for the new device.
             "device-paired" => {
                 *self.pairing.lock().unwrap() = None;
-                self.trust_all_active();
-                self.log(format!("Parad med {}", json["display_name"].as_str().unwrap_or("?")));
+                if self.settings().trust_new_devices {
+                    self.trust_new_pairings();
+                }
+                let name = json["display_name"].as_str().unwrap_or("?");
+                self.log(format!("Parad med {name}"));
+                self.notify("DashBeam", &format!("Parad med {name}")).await;
             }
             "pairing-host-expired" => {
                 *self.pairing.lock().unwrap() = None;
@@ -303,18 +422,29 @@ impl App {
         let output_dir = self.download_dir().join(&invite.folder);
         *self.receiving.lock().unwrap() =
             Some(format!("{} ({})", invite.folder, human_size(invite.size)));
-        let options = ReceiveOptions {
-            output_dir: Some(output_dir.clone()),
-            relay_mode: RelayModeOption::Default,
-            discovery_mode: DiscoveryModeOption::Default,
-            magic_ipv4_addr: None,
-            magic_ipv6_addr: None,
-        };
-        let (_keep_open, cancel_rx) = tokio::sync::oneshot::channel();
-        let result = engine::download(invite.ticket, options, None, cancel_rx).await;
+        let result = async {
+            let (relay_mode, discovery_mode) = self.transfer_network().await?;
+            let options = ReceiveOptions {
+                output_dir: Some(output_dir.clone()),
+                relay_mode,
+                discovery_mode,
+                magic_ipv4_addr: None,
+                magic_ipv6_addr: None,
+            };
+            let (_keep_open, cancel_rx) = tokio::sync::oneshot::channel();
+            engine::download(invite.ticket, options, None, cancel_rx).await
+        }
+        .await;
         *self.receiving.lock().unwrap() = None;
         match result {
-            Ok(r) => self.log(format!("Mottaget från {}: {} → {}", invite.folder, r.message, output_dir.display())),
+            Ok(r) => {
+                self.log(format!("Mottaget från {}: {} → {}", invite.folder, r.message, output_dir.display()));
+                self.notify(
+                    "DashBeam",
+                    &format!("Fil från {} ({}) sparad i {}", invite.folder, human_size(invite.size), output_dir.display()),
+                )
+                .await;
+            }
             Err(e) => {
                 error!("download failed: {e:#}");
                 self.log(format!("Mottagning från {} misslyckades: {e:#}", invite.folder));
@@ -344,20 +474,23 @@ impl App {
             format!("{} objekt", paths.len())
         };
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        self.sends.lock().unwrap().insert(
-            0,
-            SendStatus {
-                id,
-                device_id: device.endpoint_id.clone(),
-                device: device.display_name.clone(),
-                name: name.clone(),
-                size,
-                state: "Förbereder".into(),
-                done: false,
-                at: now_ms(),
-            },
-        );
-        self.sends.lock().unwrap().truncate(20);
+        {
+            let mut sends = self.sends.lock().unwrap();
+            sends.insert(
+                0,
+                SendStatus {
+                    id,
+                    device_id: device.endpoint_id.clone(),
+                    device: device.display_name.clone(),
+                    name: name.clone(),
+                    size,
+                    state: "Förbereder".into(),
+                    done: false,
+                    at: now_ms(),
+                },
+            );
+            sends.truncate(20);
+        }
         self.log(format!("Skickar {name} ({}) till {}", human_size(size), device.display_name));
 
         let app = self.clone();
@@ -385,9 +518,10 @@ impl App {
         count: u32,
         size: u64,
     ) -> anyhow::Result<String> {
+        let (relay_mode, discovery_mode) = self.transfer_network().await?;
         let options = SendOptions {
-            relay_mode: RelayModeOption::Default,
-            discovery_mode: DiscoveryModeOption::Default,
+            relay_mode,
+            discovery_mode,
             ticket_type: AddrInfoOptions::RelayAndAddresses,
             magic_ipv4_addr: None,
             magic_ipv6_addr: None,
@@ -444,6 +578,60 @@ impl App {
         {
             s.state = state.into();
         }
+    }
+
+    fn supervisor_token() -> Option<String> {
+        std::env::var("SUPERVISOR_TOKEN").ok().filter(|t| !t.is_empty())
+    }
+
+    /// Home Assistant notifications; a no-op outside the add-on.
+    pub async fn notify(&self, title: &str, message: &str) {
+        let Some(token) = Self::supervisor_token() else { return };
+        let s = self.settings();
+        let body = serde_json::json!({ "title": title, "message": message });
+        let mut targets = Vec::new();
+        if s.notify_persistent {
+            targets.push("persistent_notification/create".to_string());
+        }
+        if let Some(service) = s.notify_service.as_deref().and_then(|n| n.strip_prefix("notify.")) {
+            targets.push(format!("notify/{service}"));
+        }
+        for target in targets {
+            let r = self
+                .http
+                .post(format!("http://supervisor/core/api/services/{target}"))
+                .bearer_auth(&token)
+                .json(&body)
+                .send()
+                .await;
+            if let Err(e) = r.and_then(|r| r.error_for_status()) {
+                warn!("notify {target}: {e}");
+            }
+        }
+    }
+
+    /// `notify.*` services Home Assistant offers, for the settings dropdown.
+    pub async fn notify_services(&self) -> Vec<String> {
+        let Some(token) = Self::supervisor_token() else { return Vec::new() };
+        let Ok(r) = self
+            .http
+            .get("http://supervisor/core/api/services")
+            .bearer_auth(token)
+            .send()
+            .await
+        else {
+            return Vec::new();
+        };
+        let Ok(domains) = r.json::<Vec<serde_json::Value>>().await else { return Vec::new() };
+        let mut names: Vec<String> = domains
+            .iter()
+            .filter(|d| d["domain"] == "notify")
+            .flat_map(|d| d["services"].as_object().map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default())
+            .filter(|n| n != "persistent_notification" && n != "send_message")
+            .map(|n| format!("notify.{n}"))
+            .collect();
+        names.sort();
+        names
     }
 }
 

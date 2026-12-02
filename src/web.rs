@@ -42,6 +42,17 @@ pub async fn serve(app: App, port: u16, allow: Option<IpAddr>) -> anyhow::Result
         .route("/api/download-dir", post(set_download_dir))
         .route("/api/send/path", post(send_path))
         .route("/api/send/upload", post(send_upload))
+        .route("/api/settings", get(get_settings))
+        .route("/api/settings/name", post(set_name))
+        .route("/api/settings/relay-status", get(relay_status))
+        .route("/api/settings/discoverability", post(set_discoverability))
+        .route("/api/settings/general", post(set_general))
+        .route("/api/settings/notify", post(set_notify))
+        .route("/api/settings/network", post(set_network))
+        .route("/api/settings/verify-relays", post(verify_relays))
+        .route("/api/settings/verify-discovery", post(verify_discovery))
+        .route("/api/download-dir/reset", post(reset_download_dir))
+        .route("/api/log/clear", post(clear_log))
         .layer(DefaultBodyLimit::disable())
         // Ingress is the only way in on HA: everything else on the LAN is refused.
         .layer(middleware::from_fn(move |ConnectInfo(peer): ConnectInfo<SocketAddr>, req: Request, next: Next| async move {
@@ -265,4 +276,99 @@ async fn send_upload(
     }
     result?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn get_settings(State(app): State<App>) -> Json<serde_json::Value> {
+    let s = app.settings();
+    Json(json!({
+        "settings": s,
+        "notify_services": app.notify_services().await,
+        "in_home_assistant": std::env::var("SUPERVISOR_TOKEN").is_ok_and(|t| !t.is_empty()),
+    }))
+}
+
+#[derive(Deserialize)]
+struct Name {
+    name: String,
+}
+
+async fn set_name(State(app): State<App>, Json(b): Json<Name>) -> ApiResult<StatusCode> {
+    app.set_device_name(&b.name)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct DiscoverabilityBody {
+    value: engine::Discoverability,
+}
+
+async fn set_discoverability(State(app): State<App>, Json(b): Json<DiscoverabilityBody>) -> ApiResult<StatusCode> {
+    app.set_discoverability(b.value).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct General {
+    trust_new_devices: bool,
+    pair_minutes: u64,
+    keep_history: bool,
+    debug: bool,
+}
+
+async fn set_general(State(app): State<App>, Json(b): Json<General>) -> ApiResult<StatusCode> {
+    app.set_general(b.trust_new_devices, b.pair_minutes, b.keep_history, b.debug)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct Notify {
+    persistent: bool,
+    service: Option<String>,
+    test: Option<bool>,
+}
+
+async fn set_notify(State(app): State<App>, Json(b): Json<Notify>) -> ApiResult<StatusCode> {
+    app.set_notify(b.persistent, b.service)?;
+    if b.test == Some(true) {
+        app.notify("DashBeam", "Testavisering från DashBeam").await;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct Network {
+    relay: crate::settings::RelaySettings,
+    discovery: crate::settings::DiscoverySettings,
+}
+
+async fn set_network(State(app): State<App>, Json(b): Json<Network>) -> ApiResult<StatusCode> {
+    app.set_network(b.relay, b.discovery).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn verify_relays(Json(b): Json<crate::settings::RelaySettings>) -> ApiResult<Json<serde_json::Value>> {
+    let arg = b.arg().ok_or_else(|| anyhow::anyhow!("välj egna relay-servrar först"))?;
+    let r = engine::verify_relays(arg).await.map_err(|e| anyhow::anyhow!(e))?;
+    Ok(Json(json!(r)))
+}
+
+async fn verify_discovery(Json(b): Json<crate::settings::DiscoverySettings>) -> ApiResult<Json<serde_json::Value>> {
+    let arg = b.arg().ok_or_else(|| anyhow::anyhow!("välj egen discovery-server först"))?;
+    let r = engine::verify_discovery(arg).await.map_err(|e| anyhow::anyhow!(e))?;
+    Ok(Json(json!(r)))
+}
+
+async fn relay_status(State(app): State<App>) -> ApiResult<Json<serde_json::Value>> {
+    let r = engine::get_relay_status(app.settings().relay.arg()).await.map_err(|e| anyhow::anyhow!(e))?;
+    Ok(Json(json!(r)))
+}
+
+async fn reset_download_dir(State(app): State<App>) -> ApiResult<StatusCode> {
+    app.reset_download_dir()?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn clear_log(State(app): State<App>) -> StatusCode {
+    app.clear_log();
+    StatusCode::NO_CONTENT
 }

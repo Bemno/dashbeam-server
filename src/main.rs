@@ -1,4 +1,5 @@
 mod app;
+mod settings;
 mod web;
 
 use std::path::PathBuf;
@@ -7,10 +8,10 @@ use std::time::Duration;
 
 use anyhow::Context;
 use clap::Parser;
-use engine::{Discoverability, DiscoveryModeOption, EventEmitter, NodeService};
-use iroh::endpoint::RelayMode;
+use engine::{DiscoveryModeOption, EventEmitter, NodeService, RelayModeOption};
 use tokio::sync::mpsc;
-use tracing::info;
+use tracing::{info, warn};
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 use app::App;
 
@@ -23,6 +24,7 @@ struct Args {
     /// Received files land in <download-dir>/<device name>/. The web page can override it.
     #[arg(long, env = "DASHBEAM_DOWNLOAD_DIR")]
     download_dir: PathBuf,
+    /// The web page can override it.
     #[arg(long, env = "DASHBEAM_DEVICE_NAME", default_value = "DashBeam Server")]
     device_name: String,
     /// Open the pairing window at start even if devices are already paired.
@@ -64,42 +66,61 @@ impl EventEmitter for ChannelEmitter {
     }
 }
 
+pub const DEBUG_FILTER: &str = "debug,iroh=info,swarm_discovery=info,noq_proto=warn,hyper=info,h2=info";
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info".into()),
-        )
-        .init();
+    let base_filter = std::env::var("RUST_LOG").unwrap_or_else(|_| "info".into());
     let args = Args::parse();
+    // reqwest shares iroh's rustls build, which has no process-wide provider chosen.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     std::fs::create_dir_all(&args.data_dir)?;
+    let settings = settings::load(&args.data_dir);
+
+    let start_filter = if settings.debug { DEBUG_FILTER.to_string() } else { base_filter.clone() };
+    let (filter, reload) = tracing_subscriber::reload::Layer::new(EnvFilter::new(&start_filter));
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(tracing_subscriber::fmt::layer())
+        .init();
+    let set_debug = Box::new(move |on: bool| {
+        let f = if on { DEBUG_FILTER } else { base_filter.as_str() };
+        let _ = reload.modify(|filter| *filter = EnvFilter::new(f));
+    });
+
+    let (relay_mode, discovery_mode) = match app::node_network(&settings).await {
+        Ok(net) => net,
+        Err(e) => {
+            warn!("network settings unusable, using public defaults: {e:#}");
+            (RelayModeOption::Default, DiscoveryModeOption::Default)
+        }
+    };
 
     let (tx, mut events) = mpsc::unbounded_channel();
     let node = NodeService::start(
         &args.data_dir,
-        RelayMode::Default,
-        DiscoveryModeOption::Default,
-        // PairedOnly: no LAN "nearby" invites from strangers, paired presence still runs.
-        Discoverability::PairedOnly,
+        relay_mode.into(),
+        discovery_mode,
+        settings.discoverability,
         Some(Arc::new(ChannelEmitter(tx))),
     )
     .await
     .context("start node")?;
-    node.set_device_display_name(&args.device_name)?;
-    info!(endpoint_id = %node.device_info().endpoint_id, name = %args.device_name, "node started");
+    let name = settings.device_name.clone().unwrap_or(args.device_name.clone());
+    node.set_device_display_name(&name)?;
+    info!(endpoint_id = %node.device_info().endpoint_id, %name, "node started");
 
-    let app = App::new(node, &args.data_dir, &args.download_dir, args.browse_roots.clone())?;
+    let pair_minutes = settings.pair_minutes.unwrap_or(args.pair_minutes);
+    let app = App::new(node, &args.data_dir, &args.download_dir, args.browse_roots.clone(), settings, set_debug)?;
     info!(dir = %app.download_dir().display(), "receiving into");
 
     let paired = app.node.list_paired()?;
     for d in &paired {
         info!(name = %d.display_name, id = %d.endpoint_id, status = ?d.pairing_status, trusted = d.trusted, "paired device");
     }
-    app.trust_all_active();
 
     if args.pair || paired.is_empty() {
-        app.open_pairing(args.pair_minutes).await?;
+        app.open_pairing(pair_minutes).await?;
     }
 
     let worker = app.clone();
